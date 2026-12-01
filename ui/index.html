@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Has its own dark theme; keeps dark-mode extensions from recolouring it. -->
+<meta name="color-scheme" content="light dark">
+<script>
+// Set the theme before the first paint.
+(function () {
+  var theme = null;
+  try { theme = localStorage.getItem("zigbunk.theme"); } catch (e) {}
+  if (theme !== "dark" && theme !== "light") {
+    theme = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.setAttribute("data-theme", theme);
+})();
+</script>
+<title>ZigBunk</title>
+<meta name="author" content="Tom J. Schneider">
+<meta name="version" content="__VERSION__">
+<meta name="copyright" content="© 2026 Tom J. Schneider. All rights reserved.">
+<!-- Tab icon: the Z mark of the Zig logo. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 153 140'%3E%3Cg fill='%23F7A41D'%3E%3Cpolygon points='46,22 28,44 19,30'/%3E%3Cpolygon points='46,22 33,33 28,44 22,44 22,95 31,95 20,100 12,117 0,117 0,22'/%3E%3Cpolygon points='31,95 12,117 4,106'/%3E%3Cpolygon points='56,22 62,36 37,44'/%3E%3Cpolygon points='56,22 111,22 111,44 37,44 56,32'/%3E%3Cpolygon points='116,95 97,117 90,104'/%3E%3Cpolygon points='116,95 100,104 97,117 42,117 42,95'/%3E%3Cpolygon points='150,0 52,117 3,140 101,22'/%3E%3Cpolygon points='141,22 140,40 122,45'/%3E%3Cpolygon points='153,22 153,117 106,117 120,105 125,95 131,95 131,45 122,45 132,36 141,22'/%3E%3Cpolygon points='125,95 130,110 106,117'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5d6677; --border: #dde1e8;
+  --accent: #2f6fdf; --accent-text: #ffffff; --accent-soft: #e6eefc;
+  --ok: #1f8a4c; --ok-soft: #e4f4ea; --warn: #a76100; --warn-soft: #fbf0dc; --bad: #c0362c; --bad-soft: #fbe7e5;
+  --row-base: #ffffff; --row-alt: #dce6f7; --room-line: #a9bbd8; --shadow: 0 1px 2px rgba(20, 30, 50, .06), 0 4px 16px rgba(20, 30, 50, .05);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #12151b; --panel: #1b2029; --text: #e6e9ef; --muted: #9aa3b4; --border: #2e3542;
+  --accent: #6b9cff; --accent-text: #0d1320; --accent-soft: #1f2d4a;
+  --ok: #4cc38a; --ok-soft: #173326; --warn: #f0b45a; --warn-soft: #3a2c14; --bad: #ff7b72; --bad-soft: #3d1d1b;
+  --row-base: #12151b; --row-alt: #232a35; --room-line: #3a4352; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+button, input { font: inherit; color: inherit; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 48px; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
+.brand { min-width: 0; }
+.wordmark { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+/* The Z mark's body spans y 22..117 of 140 (the diagonal reaches beyond):
+   size it so the body matches the cap height of the text and sits on the
+   same baseline. */
+.wordmark .z-mark { height: 1.06em; width: auto; vertical-align: -0.175em; margin-right: .02em; }
+.wordmark .ig, .wordmark .bunk { color: var(--text); }
+header p { margin: 0; color: var(--muted); font-size: 14px; }
+header p strong { color: var(--text); font-weight: 600; }
+footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; }
+.spacer { flex: 1; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--panel); cursor: pointer; padding: 0; }
+.icon-btn:hover { border-color: var(--accent); }
+.icon-btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.flag { width: 24px; height: 16px; border-radius: 2px; display: block; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.icon-btn svg.theme { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
+.panel h2 { font-size: 17px; margin: 0 0 12px; }
+.drops { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .drops { grid-template-columns: 1fr; } header p { display: none; } }
+.drop { position: relative; border: 2px dashed var(--border); border-radius: 12px; padding: 18px; cursor: pointer;
+  min-height: 110px; display: flex; flex-direction: column; justify-content: center; gap: 4px; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop.filled { border-style: solid; border-color: var(--ok); background: var(--ok-soft); }
+.drop strong { font-size: 15px; }
+.drop span { color: var(--muted); font-size: 13px; word-break: break-all; }
+.drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.options { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 16px; margin-top: 16px; }
+.checks { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.run-area { position: relative; display: flex; justify-content: flex-end; }
+/* The "working" note sits below the button, outside the layout, so it
+   never moves anything while it is shown. */
+.run-area .busy { position: absolute; top: 100%; right: 0; margin-top: 3px; white-space: nowrap; font-size: 12.5px; line-height: 16px; gap: 6px; }
+.run-area .spinner { width: 12px; height: 12px; border-width: 2px; }
+.run-area .primary { white-space: nowrap; min-width: 170px; }
+@media (max-width: 640px) { .options { grid-template-columns: 1fr; } }
+.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.check input { margin-top: 4px; accent-color: var(--accent); }
+.check small { display: block; color: var(--muted); }
+.primary { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 10px; padding: 11px 20px; font-weight: 600; cursor: pointer; }
+.primary:disabled { opacity: .5; cursor: not-allowed; }
+.secondary { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px 16px; cursor: pointer; }
+.secondary:hover { border-color: var(--accent); }
+.busy { display: none; align-items: center; gap: 10px; color: var(--muted); }
+.busy.on { display: flex; }
+.spinner { width: 18px; height: 18px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.message { border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+.message.error { background: var(--bad-soft); border: 1px solid var(--bad); }
+.message.error h3 { color: var(--bad); }
+.message.warning { background: var(--warn-soft); border: 1px solid var(--warn); }
+.message.warning h3 { color: var(--warn); }
+.message h3 { margin: 0 0 4px; font-size: 15px; }
+.message p { margin: 4px 0 0; }
+.message code { background: rgba(127,127,127,.15); border-radius: 4px; padding: 0 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.stat .value { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .label { color: var(--muted); font-size: 13px; }
+.stat.good .value { color: var(--ok); }
+.stat.attention .value { color: var(--warn); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.tabs { display: flex; gap: 4px; background: var(--row-alt); padding: 4px; border-radius: 10px; }
+.tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.search { flex: 1; min-width: 160px; border: 1px solid var(--border); background: var(--panel); border-radius: 10px; padding: 8px 12px; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--panel); font-weight: 600; cursor: pointer; user-select: none; }
+th .arrow { color: var(--muted); font-size: 11px; margin-left: 4px; }
+tbody td { background: var(--row-base); }
+tbody tr.alt td { background: var(--row-alt); }
+tbody tr.room-start td { border-top: 2px solid var(--room-line); }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; }
+.badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--row-alt); color: var(--muted); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.staff { background: var(--accent-soft); color: var(--accent); }
+.report h3 { font-size: 15px; margin: 20px 0 8px; }
+.report h3:first-child { margin-top: 0; }
+.report ul { margin: 0; padding-left: 20px; }
+.muted { color: var(--muted); }
+[hidden] { display: none !important; }
+
+/* Room lists */
+.roomlists-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 12px; }
+.roomlists { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.roomcard { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; break-inside: avoid; page-break-inside: avoid; }
+.roomcard h4 { margin: 0; font-size: 22px; line-height: 1.2; }
+.roomcard .meta { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+.roomcard ul { margin: 0; padding: 0; list-style: none; }
+.roomcard li { padding: 3px 0; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.roomcard li:first-child { border-top: 0; }
+.roomcard .grp { color: var(--muted); font-size: 13px; white-space: nowrap; }
+
+/* Help */
+.docs article { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 24px 28px; }
+.docs h2 { font-size: 22px; margin: 0 0 6px; }
+.docs h3 { font-size: 18px; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.docs h4 { font-size: 15px; margin: 20px 0 6px; }
+.docs p, .docs li { max-width: 78ch; }
+.docs li { margin: 4px 0; }
+.docs code { background: var(--row-alt); border-radius: 4px; padding: 1px 5px; font-size: 13.5px; }
+.docs pre { background: var(--row-alt); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 13.5px; line-height: 1.45; }
+.docs .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; padding: 0; list-style: none; }
+.docs .toc a { display: inline-block; padding: 6px 12px; border: 1px solid var(--border); border-radius: 99px; color: var(--text); text-decoration: none; }
+.docs .toc a:hover { border-color: var(--accent); }
+.docs a { color: var(--accent); }
+.docs .table-wrap { margin: 8px 0 4px; }
+.docs td, .docs th { white-space: normal; vertical-align: top; }
+.docs th { cursor: default; }
+.docs .note { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+/* The way back stays visible while scrolling through the help. */
+.docs .back { position: sticky; top: 12px; z-index: 5; margin-bottom: 16px; box-shadow: var(--shadow), 0 0 0 4px var(--bg); }
+.docs h3, .docs h4 { scroll-margin-top: 72px; }
+.docs ol.steps > li { margin: 10px 0; }
+
+/* Print: only #print-root (filled by buildPrint). No page margins, so
+   browsers omit their header and footer; the frame table adds margins. */
+#print-root { display: none; }
+@page { margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  body.printing > .wrap { display: none !important; }
+  body.printing #print-root { display: block; }
+  body:not(.printing) .wrap { padding: 12mm; }
+
+  #print-root {
+    /* Always the light palette on paper, also in dark mode. */
+    --bg: #fff; --panel: #fff; --text: #000; --muted: #444; --border: #bbb;
+    --row-base: #fff; --row-alt: #e6edf8; --room-line: #8fa3c4;
+    --ok: #1f7a45; --warn: #8a5000; --accent: #1f5fcf; --accent-soft: #e6eefc;
+    color: #000; font-size: 10pt;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .print-frame { width: 100%; border-collapse: collapse; }
+  .print-frame > thead > tr > td, .print-frame > tfoot > tr > td { height: 12mm; padding: 0; border: 0; }
+  /* white-space: the general "td { nowrap }" must not reach the content */
+  .print-frame > tbody > tr > td { padding: 0 12mm; border: 0; vertical-align: top; white-space: normal; }
+
+  .print-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .print-head h1 { font-size: 18pt; margin: 0; }
+  .print-head p { margin: 2px 0 0; color: #444; font-size: 9pt; }
+  /* Same styling as the header wordmark, sized for paper. */
+  .print-logo { font-size: 20pt; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; color: #000; }
+  .print-logo .z-mark { height: 1.06em; width: auto; vertical-align: -0.175em; margin-right: .02em; }
+
+  #print-root .stats { grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  #print-root .stat { padding: 6px 8px; box-shadow: none; break-inside: avoid; }
+  #print-root .stat .value { font-size: 14pt; }
+  #print-root .stat .label { font-size: 8pt; }
+
+  /* The whole table fits the page: small type, wrapping cells. */
+  #print-root .table-wrap { overflow: visible; box-shadow: none; border-radius: 0; }
+  #print-root table.data th, #print-root table.data td { white-space: normal; padding: 2px 5px; font-size: 8.5pt; line-height: 1.3; position: static; }
+  #print-root table.data tr { break-inside: avoid; }
+  #print-root table.data th .arrow { display: none; }
+
+  #print-root .report { break-before: page; border: 0; box-shadow: none; padding: 0; }
+  #print-root .report h3:first-child { margin-top: 0; }
+  #print-root .report td, #print-root .report th { font-size: 9pt; padding: 3px 6px; }
+
+  /* minmax(0, …): columns may shrink below their content, so three always
+     fit the page; long names wrap instead. */
+  #print-root .roomlists { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #print-root .roomcard { box-shadow: none; min-width: 0; padding: 10px 12px; }
+  #print-root .roomcard li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  #print-root .roomcard h4 { font-size: 16pt; }
+
+  /* Door signs: one room per page, large. Each card starts a page, so its
+     padding is the page margin. */
+  #print-root .doors .roomlists { display: block; } /* page breaks don't work inside a grid */
+  #print-root .doors .roomcard { border: 0; border-radius: 0; padding: 15mm; break-after: page; page-break-after: always; }
+  #print-root .doors .roomcard:last-child { break-after: auto; page-break-after: auto; }
+  #print-root .doors .roomcard h4 { font-size: 60pt; }
+  #print-root .doors .roomcard .meta { font-size: 16pt; margin: 4px 0 24px; }
+  #print-root .doors .roomcard li { font-size: 24pt; padding: 8px 0; }
+  #print-root .doors .roomcard .grp { font-size: 16pt; }
+
+  #print-root .docs article { border: 0; box-shadow: none; padding: 0; }
+  #print-root .docs .back, #print-root .docs .toc { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1 class="wordmark" aria-label="ZigBunk">
+        <!-- Z mark from the Zig logo (lib/docs/index.html of the Zig distribution). -->
+        <svg class="z-mark" viewBox="0 0 153 140" aria-hidden="true">
+          <g fill="#F7A41D">
+            <g>
+              <polygon points="46,22 28,44 19,30"/>
+              <polygon points="46,22 33,33 28,44 22,44 22,95 31,95 20,100 12,117 0,117 0,22" shape-rendering="crispEdges"/>
+              <polygon points="31,95 12,117 4,106"/>
+            </g>
+            <g>
+              <polygon points="56,22 62,36 37,44"/>
+              <polygon points="56,22 111,22 111,44 37,44 56,32" shape-rendering="crispEdges"/>
+              <polygon points="116,95 97,117 90,104"/>
+              <polygon points="116,95 100,104 97,117 42,117 42,95" shape-rendering="crispEdges"/>
+              <polygon points="150,0 52,117 3,140 101,22"/>
+            </g>
+            <g>
+              <polygon points="141,22 140,40 122,45"/>
+              <polygon points="153,22 153,117 106,117 120,105 125,95 131,95 131,45 122,45 132,36 141,22" shape-rendering="crispEdges"/>
+              <polygon points="125,95 130,110 106,117"/>
+            </g>
+          </g>
+        </svg><span class="ig" aria-hidden="true">ig</span><span class="bunk" aria-hidden="true">Bunk</span>
+      </h1>
+      <p><strong data-i18n="title"></strong> · <span data-i18n="subtitle"></span></p>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="help-btn" aria-label="Hilfe">
+      <svg class="theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9"/><path d="M12 17h.01" stroke-width="2.6"/></svg>
+    </button>
+    <button class="icon-btn" id="lang-de" title="Deutsch" aria-label="Deutsch">
+      <svg class="flag" viewBox="0 0 5 3"><rect width="5" height="1" y="0" fill="#000"/><rect width="5" height="1" y="1" fill="#DD0000"/><rect width="5" height="1" y="2" fill="#FFCE00"/></svg>
+    </button>
+    <button class="icon-btn" id="lang-en" title="English" aria-label="English">
+      <svg class="flag" viewBox="0 0 60 30"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg>
+    </button>
+    <button class="icon-btn" id="theme" aria-label="Theme">
+      <svg class="theme" viewBox="0 0 24 24" id="theme-icon"></svg>
+    </button>
+  </header>
+
+  <main id="app-view">
+  <section class="panel" id="input-panel">
+    <h2 data-i18n="step_files"></h2>
+    <div class="drops">
+      <label class="drop" id="drop-people">
+        <strong data-i18n="people_file"></strong>
+        <span data-i18n="drop_hint" id="people-name"></span>
+        <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="people-input">
+      </label>
+      <label class="drop" id="drop-rooms">
+        <strong data-i18n="rooms_file"></strong>
+        <span data-i18n="drop_hint" id="rooms-name"></span>
+        <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="rooms-input">
+      </label>
+    </div>
+    <div class="options">
+      <div class="checks">
+        <label class="check">
+          <input type="checkbox" id="fewest">
+          <span><span data-i18n="fewest"></span><small data-i18n="fewest_hint"></small></span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="wishes" checked>
+          <span><span data-i18n="wishes"></span><small data-i18n="wishes_hint"></small></span>
+        </label>
+      </div>
+      <div class="run-area">
+        <button class="primary" id="run" disabled data-i18n="run"></button>
+        <div class="busy" id="busy"><div class="spinner"></div><span data-i18n="busy"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="warnings" class="message warning" hidden></div>
+  <div id="error" class="message error" hidden></div>
+
+  <section id="results" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="toolbar">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-table" aria-selected="true" data-i18n="tab_table"></button>
+        <button role="tab" id="tab-report" aria-selected="false" data-i18n="tab_report"></button>
+        <button role="tab" id="tab-rooms" aria-selected="false" data-i18n="tab_rooms"></button>
+      </div>
+      <input class="search" id="search" type="search">
+      <span class="actions">
+        <button class="secondary" id="print" data-i18n="print"></button>
+        <button class="primary" id="download" data-i18n="download"></button>
+      </span>
+    </div>
+    <div data-tab="table" class="table-wrap"><table id="table"></table></div>
+    <div data-tab="report" class="panel report" id="report" hidden></div>
+    <div data-tab="rooms" hidden>
+      <div class="roomlists-tools">
+        <label class="check">
+          <input type="checkbox" id="one-per-page">
+          <span><span data-i18n="one_per_page"></span><small data-i18n="one_per_page_hint"></small></span>
+        </label>
+        <button class="primary" id="print-rooms" data-i18n="print_rooms"></button>
+      </div>
+      <div class="roomlists" id="roomlists"></div>
+    </div>
+  </section>
+  </main>
+
+  <main id="help-view" class="docs" hidden>
+  <button class="secondary back" id="help-back"></button>
+
+  <article lang="de" data-lang="de">
+    <h2>Hilfe zu ZigBunk <span class="muted">__VERSION__</span></h2>
+    <p>ZigBunk verteilt Teilnehmende und Mitarbeitende einer Freizeit auf die vorhandenen Zimmer – nach festen Regeln und so, dass Kleingruppen möglichst zusammenbleiben.</p>
+    <ul class="toc">
+      <li><a href="#de-bedienung">So geht’s</a></li>
+      <li><a href="#de-format">Aufbau der Listen</a></li>
+      <li><a href="#de-regeln">Nach welchen Regeln verteilt wird</a></li>
+      <li><a href="#de-datenschutz">Datenschutz: Ihre Daten bleiben bei Ihnen</a></li>
+    </ul>
+
+    <h3 id="de-bedienung">So geht’s</h3>
+    <ol class="steps">
+      <li><strong>Zwei Listen anlegen</strong> – in Excel, LibreOffice oder Numbers: eine <em>Teilnehmerliste</em> mit allen Personen und eine <em>Zimmerliste</em> mit allen Zimmern. Welche Spalten nötig sind, steht unter <a href="#de-format">Aufbau der CSV-Dateien</a>.</li>
+      <li><strong>Speichern:</strong> Excel-Dateien (<code>.xlsx</code>) lassen sich direkt verwenden – ZigBunk liest das erste Tabellenblatt. Alternativ als CSV speichern, z. B. aus LibreOffice oder in Excel über <em>Datei → Speichern unter</em> mit dem Dateityp <em>„CSV UTF-8“</em> oder <em>„CSV (Trennzeichen-getrennt)“</em>. Alte <code>.xls</code>-Dateien und LibreOffice-<code>.ods</code>-Dateien bitte vorher als <code>.xlsx</code> oder CSV speichern.</li>
+      <li><strong>Dateien in ZigBunk wählen:</strong> die Teilnehmerliste auf das linke Feld ziehen (oder hineinklicken und auswählen), die Zimmerliste auf das rechte.</li>
+      <li><strong>Optional:</strong> „Möglichst wenige Zimmer belegen“ anhaken. Ohne Haken nutzt ZigBunk freie Zimmer, um alle bequemer zu verteilen; mit Haken bleiben so viele Zimmer wie möglich leer. „Zimmerwünsche berücksichtigen“ ist voreingestellt und wirkt nur, wenn die Teilnehmerliste eine Spalte für Zimmerwünsche hat.</li>
+      <li><strong>„Zimmer verteilen“ klicken.</strong> Die Berechnung dauert meist ein bis drei Sekunden.</li>
+      <li><strong>Ergebnis prüfen:</strong> Der Reiter <em>Zuteilung</em> zeigt, wer in welchem Zimmer schläft (zum Sortieren auf eine Spaltenüberschrift klicken, oben lässt sich suchen). Der Reiter <em>Bericht</em> zeigt alle Zimmer mit freien Betten, geteilte Gruppen und Personen ohne Mitglied der eigenen Gruppe im Zimmer. Der Reiter <em>Zimmerlisten</em> zeigt für jedes belegte Zimmer, wer darin schläft; mit <strong>„Zimmerlisten drucken“</strong> lassen sie sich als Übersicht drucken – oder mit „Ein Zimmer pro Seite“ groß als Türschilder.</li>
+      <li><strong>„Ergebnis herunterladen“</strong> speichert das Ergebnis. Die Datei sieht aus wie Ihre Teilnehmerliste – mit allen Spalten – und hat vorne zusätzlich die Spalte mit dem Zimmer. Sie lässt sich direkt wieder in Excel öffnen. <strong>„Drucken“</strong> druckt Zuteilung und Bericht.</li>
+    </ol>
+    <p>Wenn etwas nicht stimmt (z. B. ein unbekannter Wert oder zu wenige Betten), erscheint eine Meldung mit Datei und Zeilennummer. Liste korrigieren, neu speichern und noch einmal verteilen.</p>
+
+    <h3 id="de-format">Aufbau der Listen</h3>
+    <p>Die erste Zeile jeder Datei enthält die Spaltennamen. Reihenfolge und Groß-/Kleinschreibung der Spalten sind egal. <strong>Weitere Spalten</strong> (Alter, Allergien, Bemerkungen …) sind erlaubt: Sie werden bei der Verteilung ignoriert, landen aber unverändert in der Ergebnisdatei.</p>
+
+    <h4>Teilnehmerliste</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Spalte</th><th>Mögliche Spaltennamen</th><th>Inhalt</th></tr></thead>
+      <tbody>
+        <tr><td>Name</td><td><code>Name</code></td><td>Pflicht. Gleiche Namen sind erlaubt – ZigBunk unterscheidet Personen über ihre Zeilennummer in der Datei.</td></tr>
+        <tr><td>Geschlecht</td><td><code>Geschlecht</code>, <code>sex</code>, <code>gender</code></td><td>Pflicht. <code>m</code>, <code>männlich</code>, <code>maennlich</code>, <code>male</code> oder <code>w</code>, <code>weiblich</code>, <code>f</code>, <code>female</code></td></tr>
+        <tr><td>Rolle</td><td><code>Rolle</code>, <code>Funktion</code>, <code>role</code></td><td>Pflicht. Teilnehmende: <code>TN</code>, <code>Teilnehmer</code>, <code>Teilnehmerin</code>, <code>participant</code>. Mitarbeitende: <code>MA</code>, <code>Mitarbeiter</code>, <code>Mitarbeiterin</code>, <code>Betreuer</code>, <code>Betreuerin</code>, <code>Leiter</code>, <code>Leiterin</code>, <code>Team</code>, <code>staff</code></td></tr>
+        <tr><td>Gruppe</td><td><code>Gruppe</code>, <code>Kleingruppe</code>, <code>group</code></td><td>Pflicht. Beliebiger Name, z. B. <code>Löwen</code>. „Löwen“ und „löwen“ gelten als dieselbe Gruppe.</td></tr>
+        <tr><td>Zimmerwunsch</td><td><code>Zimmerwunsch</code>, <code>Zimmer mit</code>, <code>Wunsch</code>, <code>room with</code>, <code>together with</code></td><td>Optional. Namen von Personen <em>aus derselben Kleingruppe</em>, mit denen jemand gern ein Zimmer teilen möchte, durch Kommas getrennt. Bei gleichen Namen die Zeilennummer dazuschreiben: <code>Anna Müller (Zeile 7)</code> oder nur <code>7</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <pre>Name;Geschlecht;Rolle;Gruppe;Alter;Zimmerwunsch
+Jürgen Müller;m;TN;Löwen;12;Björn Weber
+Björn Weber;m;TN;Löwen;13;Jürgen Müller, Lukas Becker
+Lukas Becker;m;TN;Löwen;12;
+Anna Schmidt;w;TN;Adler;13;
+Paul Schäfer;m;MA;Löwen;24;</pre>
+    <p class="note">In Excel-Dateien (<code>.xlsx</code>) und Dateien mit Semikolon als Trennzeichen (wie oben) sind Kommas im Zimmerwunsch kein Problem. Nur in einer CSV-Datei mit <em>Komma</em> als Trennzeichen braucht eine Zelle mit mehreren Wünschen Anführungszeichen (<code>"Jürgen Müller, Lukas Becker"</code>) – Excel und LibreOffice setzen sie beim Speichern automatisch. Wer die Datei von Hand bearbeitet, kann die Namen stattdessen mit <code>/</code> trennen.</p>
+
+    <h4>Zimmerliste</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Spalte</th><th>Mögliche Spaltennamen</th><th>Inhalt</th></tr></thead>
+      <tbody>
+        <tr><td>Zimmer</td><td><code>Zimmer</code>, <code>Raum</code>, <code>room</code></td><td>Pflicht. Jede Zimmerbezeichnung darf nur einmal vorkommen.</td></tr>
+        <tr><td>Betten</td><td><code>Betten</code>, <code>Plätze</code>, <code>Kapazität</code>, <code>beds</code>, <code>capacity</code></td><td>Pflicht. Ganze Zahl ab 1, z. B. <code>6</code> (auch <code>6,0</code> wird verstanden).</td></tr>
+        <tr><td>Reservierung</td><td><code>reserviert</code>, <code>reserviert für</code>, <code>reserved</code>, <code>reserved for</code></td><td>Optional – die Spalte darf auch ganz fehlen. Leer = Zimmer für alle. <code>MA</code> (oder ein anderes Wort für Mitarbeitende, siehe oben) = Mitarbeiterzimmer.</td></tr>
+      </tbody>
+    </table></div>
+    <pre>Zimmer;Betten;reserviert für
+A1;6;
+A2;4;
+M1;2;MA</pre>
+
+    <h4>Gut zu wissen</h4>
+    <ul>
+      <li>Trennzeichen <code>;</code> (deutsches Excel) und <code>,</code> (englisches Excel) werden automatisch erkannt.</li>
+      <li>Zeichensatz: „CSV UTF-8“ und das ältere Windows-Format („CSV“) werden beide richtig gelesen – Umlaute bleiben erhalten.</li>
+      <li>Leere Zeilen und Zeilen nur aus Trennzeichen werden übersprungen.</li>
+      <li>Jede Person wird über ihre Zeilennummer erkannt; sie entspricht der Zeilennummer in Excel, wenn die Liste in Zeile 1 mit den Spaltennamen beginnt. Die Zuteilung zeigt sie in der Spalte „Zeile“ an (nur in ZigBunk, nicht in der Ergebnisdatei).</li>
+      <li>Sind zwei Zeilen in <em>allen</em> Zellen gleich, weist ZigBunk darauf hin – vermutlich steht dieselbe Person doppelt in der Liste und bekäme sonst zwei Betten. Die Verteilung läuft trotzdem.</li>
+      <li>Enthält ein Wert das Trennzeichen (z. B. <code>Müller, Hans</code> in einer Datei mit Kommas), setzt Excel ihn automatisch in Anführungszeichen. Zeilenumbrüche innerhalb einer Zelle sind nicht erlaubt.</li>
+      <li>Fehlen am Zeilenende nur Zellen zusätzlicher oder optionaler Spalten, ist das in Ordnung.</li>
+      <li>Die Ergebnisdatei hat dasselbe Format wie Ihre Teilnehmerliste: aus einer Excel-Datei wird <code>zimmerzuteilung.xlsx</code>, aus einer CSV-Datei <code>zimmerzuteilung.csv</code> mit demselben Trennzeichen und Zeichensatz (bei englischen Spaltennamen <code>assignments.xlsx</code> / <code>.csv</code>). Die Zeilennummern entsprechen bei Excel-Dateien genau den Zeilen in Excel.</li>
+    </ul>
+
+    <h3 id="de-regeln">Nach welchen Regeln verteilt wird</h3>
+    <h4>Diese Regeln gelten immer</h4>
+    <ul>
+      <li>Jedes Zimmer ist nur für ein Geschlecht.</li>
+      <li>Teilnehmende und Mitarbeitende schlafen nie im selben Zimmer.</li>
+      <li>Kein Zimmer wird über seine Bettenzahl belegt, und alle bekommen ein Bett.</li>
+      <li>Mitarbeiterzimmer bekommen zuerst die Mitarbeitenden. Teilnehmende kommen nur dann in ein Mitarbeiterzimmer, wenn sie anders nicht alle unterkommen – und dann schlafen alle Mitarbeitenden in Mitarbeiterzimmern.</li>
+    </ul>
+    <p>Lassen sich diese Regeln nicht erfüllen, meldet ZigBunk das und erklärt, woran es liegt (z. B. zu wenige Betten oder Zimmergrößen, die nicht aufgehen). Eine ungültige Verteilung wird nie ausgegeben.</p>
+    <h4>Diese Ziele verfolgt ZigBunk, so gut es geht</h4>
+    <ul>
+      <li>Niemand soll ohne ein Mitglied der eigenen Kleingruppe im Zimmer sein. Wer als Einzige(r) eines Geschlechts in seiner Gruppe ist, kommt zu einer anderen Gruppe – nie allein in ein Zimmer.</li>
+      <li>Kleingruppen bleiben möglichst zusammen. Muss eine Gruppe geteilt werden, dann in möglichst große Teile (lieber 3 + 3 als 2 + 2 + 2). Mehrere kleine Gruppen dürfen sich ein Zimmer teilen.</li>
+      <li>Standard: Freie Zimmer werden genutzt, damit es nicht zu eng wird – zuerst, indem gemischt belegte Zimmer nach Gruppen aufgeteilt werden. Mit „Möglichst wenige Zimmer belegen“ bleiben stattdessen so viele Zimmer wie möglich leer.</li>
+      <li><strong>Zimmerwünsche</strong> (optional, Haken „Zimmerwünsche berücksichtigen“): Sie gelten nur innerhalb einer Kleingruppe und kommen nach dem Zusammenhalt der Gruppen – die Gruppe bleibt also mindestens so zusammen wie ohne Wünsche. Muss eine Gruppe auf mehrere Zimmer verteilt werden, entscheiden die Wünsche, wer zu wem kommt. Beim Nutzen freier Zimmer werden erfüllte Wünsche nicht getrennt – dafür bleibt notfalls ein Zimmer leer. Ein einseitiger Wunsch zählt, ein gegenseitiger zählt doppelt. Nicht erfüllte Wünsche stehen im Bericht; Wünsche, die nicht gehen (andere Gruppe, unbekannter oder mehrdeutiger Name), werden vorher als Hinweis gemeldet.</li>
+    </ul>
+    <p>Dieselben Dateien ergeben immer dieselbe Verteilung – auf jedem Gerät.</p>
+
+    <h3 id="de-datenschutz">Datenschutz: Ihre Daten bleiben bei Ihnen</h3>
+    <p>Teilnehmerlisten enthalten persönliche Daten. ZigBunk ist deshalb so gebaut, dass diese Daten <strong>Ihr Gerät nie verlassen</strong>:</p>
+    <ul>
+      <li><strong>Alles passiert im Browser.</strong> ZigBunk ist eine einzige Datei. Die komplette Berechnung steckt als WebAssembly-Programm in dieser Datei und läuft im geöffneten Browserfenster auf Ihrem Gerät.</li>
+      <li><strong>Nichts wird hochgeladen.</strong> Beim „Auswählen“ einer CSV-Datei liest der Browser sie nur in das geöffnete Fenster ein. Die Seite enthält keinerlei Code, der Daten ins Internet sendet – weder an einen Server noch an Dritte. Es gibt keine Statistik-, Werbe- oder Tracking-Dienste.</li>
+      <li><strong>Auch nicht, wenn ZigBunk auf einer Webseite liegt.</strong> Der Webserver liefert nur einmal die Seite selbst aus (wie bei jeder Webseite wird dieser Abruf mit Uhrzeit und IP-Adresse protokolliert). Ihre Listen und das Ergebnis bekommt er nie zu sehen.</li>
+      <li><strong>Der Download entsteht lokal.</strong> „Ergebnis herunterladen“ erzeugt die Datei im Browser und speichert sie direkt auf Ihrem Gerät; sie wird nicht von einem Server geladen.</li>
+      <li><strong>Nichts bleibt zurück.</strong> Die Daten liegen nur im Arbeitsspeicher des geöffneten Fensters und sind weg, sobald Sie es schließen oder neu laden. Gespeichert werden im Browser nur zwei Einstellungen: Sprache und helles/dunkles Design.</li>
+      <li><strong>Funktioniert auch offline.</strong> Einmal geladen, braucht ZigBunk keine Internetverbindung mehr. Am Computer lässt sich die Seite auch dauerhaft speichern – im Browser mit „Seite speichern unter …“ (Strg+S bzw. ⌘+S) als „Webseite, nur HTML“ – und später ohne Internet per Doppelklick öffnen.</li>
+    </ul>
+    <div class="note"><strong>Selbst nachprüfen:</strong> Trennen Sie nach dem Öffnen der Seite die Internetverbindung – ZigBunk funktioniert weiter. Oder öffnen Sie am Computer die Entwicklerwerkzeuge des Browsers (F12), Reiter <em>Netzwerk</em>: Beim Verteilen und Herunterladen erscheinen dort keine Anfragen.</div>
+    <p class="muted">Einschränkung: Browser-Erweiterungen auf Ihrem Gerät können – wie bei jeder Webseite – mitlesen, was im Fenster angezeigt wird. Darauf hat ZigBunk keinen Einfluss.</p>
+  </article>
+
+  <article lang="en" data-lang="en">
+    <h2>ZigBunk <span class="muted">__VERSION__</span> help</h2>
+    <p>ZigBunk assigns the participants and staff of a camp to the available rooms – following fixed rules and keeping small groups together wherever possible.</p>
+    <ul class="toc">
+      <li><a href="#en-usage">How to use it</a></li>
+      <li><a href="#en-format">List format</a></li>
+      <li><a href="#en-rules">How rooms are assigned</a></li>
+      <li><a href="#en-privacy">Privacy: your data stays with you</a></li>
+    </ul>
+
+    <h3 id="en-usage">How to use it</h3>
+    <ol class="steps">
+      <li><strong>Create two lists</strong> in Excel, LibreOffice or Numbers: a <em>people list</em> with everyone attending and a <em>room list</em> with all rooms. The required columns are described under <a href="#en-format">CSV file format</a>.</li>
+      <li><strong>Saving:</strong> Excel files (<code>.xlsx</code>) can be used directly – ZigBunk reads the first worksheet. Alternatively save as CSV, e.g. from LibreOffice, or in Excel via <em>File → Save As</em> with <em>“CSV UTF-8”</em> or <em>“CSV (Comma delimited)”</em>. Please save old <code>.xls</code> files and LibreOffice <code>.ods</code> files as <code>.xlsx</code> or CSV first.</li>
+      <li><strong>Choose the files in ZigBunk:</strong> drop the people list onto the left box (or click it and pick the file) and the room list onto the right one.</li>
+      <li><strong>Optional:</strong> tick “Use as few rooms as possible”. Without it, ZigBunk uses free rooms to spread everyone out more comfortably; with it, as many rooms as possible stay empty. “Consider room wishes” is on by default and only has an effect if the people list has a room wish column.</li>
+      <li><strong>Click “Assign rooms”.</strong> This usually takes one to three seconds.</li>
+      <li><strong>Check the result:</strong> the <em>Assignment</em> tab shows who sleeps where (click a column header to sort, use the search box to filter). The <em>Report</em> tab lists every room with its free beds, the groups that were split and anyone without a member of their group in their room. The <em>Room lists</em> tab shows who sleeps in each occupied room; <strong>“Print room lists”</strong> prints them as an overview – or, with “One room per page”, in large type as door signs.</li>
+      <li><strong>“Download result”</strong> saves the result. The file looks like your people list – with all its columns – plus a room column in front, and opens straight in Excel. <strong>“Print”</strong> prints the assignment and the report.</li>
+    </ol>
+    <p>If something is wrong (for example an unknown value or too few beds), a message names the file and line. Fix the list, save it again and run the assignment once more.</p>
+
+    <h3 id="en-format">List format</h3>
+    <p>The first line of each file holds the column names. Column order and capitalisation don’t matter. <strong>Additional columns</strong> (age, allergies, notes …) are welcome: they are ignored for the assignment but copied unchanged into the result file.</p>
+
+    <h4>People list</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Accepted column names</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td>Name</td><td><code>name</code></td><td>Required. Names may repeat – ZigBunk tells people apart by their line number in the file.</td></tr>
+        <tr><td>Sex</td><td><code>sex</code>, <code>gender</code>, <code>Geschlecht</code></td><td>Required. <code>m</code>, <code>male</code>, <code>männlich</code>, <code>maennlich</code> or <code>f</code>, <code>female</code>, <code>w</code>, <code>weiblich</code></td></tr>
+        <tr><td>Role</td><td><code>role</code>, <code>Rolle</code>, <code>Funktion</code></td><td>Required. Participants: <code>participant</code>, <code>TN</code>, <code>Teilnehmer</code>, <code>Teilnehmerin</code>. Staff: <code>staff</code>, <code>MA</code>, <code>Mitarbeiter</code>, <code>Mitarbeiterin</code>, <code>Betreuer</code>, <code>Betreuerin</code>, <code>Leiter</code>, <code>Leiterin</code>, <code>Team</code></td></tr>
+        <tr><td>Group</td><td><code>group</code>, <code>Gruppe</code>, <code>Kleingruppe</code></td><td>Required. Any name, e.g. <code>Lions</code>. “Lions” and “lions” count as the same group.</td></tr>
+        <tr><td>Room wishes</td><td><code>room with</code>, <code>together with</code>, <code>room wish</code>, <code>Zimmerwunsch</code>, <code>Zimmer mit</code></td><td>Optional. Names of people <em>from the same small group</em> someone would like to share a room with, separated by commas. For names that occur twice, add the line number: <code>Jane Doe (line 7)</code> or just <code>7</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <pre>name,sex,role,group,age,room with
+Jane Doe,f,participant,Lions,12,Mia Ross
+Mia Ross,f,participant,Lions,12,"Jane Doe, Zoe King"
+Zoe King,f,participant,Lions,13,
+Bob Smith,m,participant,Eagles,13,
+Ann Lee,f,staff,Lions,24,</pre>
+    <p class="note">In a comma-separated file, a cell with several room wishes needs quotes, as above – Excel and LibreOffice add them automatically when saving. When editing the file by hand, you can also separate the names with <code>/</code> instead: <code>Jane Doe / Zoe King</code>. In Excel files (<code>.xlsx</code>) and semicolon-separated files, commas are fine as they are.</p>
+
+    <h4>Room list</h4>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Accepted column names</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td>Room</td><td><code>room</code>, <code>Zimmer</code>, <code>Raum</code></td><td>Required. Every room name must be unique.</td></tr>
+        <tr><td>Beds</td><td><code>beds</code>, <code>capacity</code>, <code>Betten</code>, <code>Plätze</code>, <code>Kapazität</code></td><td>Required. A whole number of at least 1, e.g. <code>6</code> (<code>6.0</code> is understood too).</td></tr>
+        <tr><td>Reservation</td><td><code>reserved</code>, <code>reserved for</code>, <code>reserviert</code>, <code>reserviert für</code></td><td>Optional – the column may be left out entirely. Empty = room for anyone. <code>staff</code> (or another staff word, see above) = staff room.</td></tr>
+      </tbody>
+    </table></div>
+    <pre>room,beds,reserved
+A1,6,
+A2,4,
+S1,2,staff</pre>
+
+    <h4>Good to know</h4>
+    <ul>
+      <li>Both separators, <code>,</code> (English Excel) and <code>;</code> (German Excel), are detected automatically.</li>
+      <li>Encoding: “CSV UTF-8” and Excel’s older Windows format (“CSV”) are both read correctly – accented letters survive.</li>
+      <li>Empty lines and lines containing only separators are skipped.</li>
+      <li>Every person is identified by their line number, which matches Excel’s row number when the list starts in row 1 with the column names. The assignment shows it in the “Line” column (in ZigBunk only, not in the result file).</li>
+      <li>If two lines are identical in <em>every</em> cell, ZigBunk points it out – most likely the same person is listed twice and would otherwise get two beds. The assignment still runs.</li>
+      <li>If a value contains the separator (e.g. <code>Doe, Jane</code> in a comma file), Excel puts it in quotes automatically. Line breaks inside a cell are not allowed.</li>
+      <li>A line may end early as long as only cells of additional or optional columns are missing.</li>
+      <li>The result file has the same format as your people list: an Excel file gives <code>assignments.xlsx</code>, a CSV file gives <code>assignments.csv</code> with the same separator and encoding (<code>zimmerzuteilung.xlsx</code> / <code>.csv</code> for German column names). For Excel files the line numbers are exactly Excel’s row numbers.</li>
+    </ul>
+
+    <h3 id="en-rules">How rooms are assigned</h3>
+    <h4>Rules that always hold</h4>
+    <ul>
+      <li>Every room is for one sex only.</li>
+      <li>Participants and staff never share a room.</li>
+      <li>No room gets more people than it has beds, and everyone gets a bed.</li>
+      <li>Staff rooms go to staff first. Participants only get a staff room if they cannot all fit otherwise – and then every staff member sleeps in a staff room.</li>
+    </ul>
+    <p>If these rules cannot be met, ZigBunk says so and explains why (for example too few beds, or room sizes that don’t add up). It never outputs an invalid assignment.</p>
+    <h4>Goals ZigBunk pursues as far as possible</h4>
+    <ul>
+      <li>Nobody should be in a room without a member of their own small group. Someone who is the only one of their sex in their group joins another group – never a room of their own.</li>
+      <li>Small groups stay together where possible. If a group must be split, then into large parts (3 + 3 rather than 2 + 2 + 2). Several small groups may share a room.</li>
+      <li>By default, free rooms are used so nobody is cramped – first by dividing rooms shared by several groups along group lines. With “Use as few rooms as possible”, as many rooms as possible stay empty instead.</li>
+      <li><strong>Room wishes</strong> (optional, “Consider room wishes” box): they only apply within a small group and come after keeping groups together – so groups stay together at least as well as without wishes. If a group has to be spread over several rooms, the wishes decide who goes with whom. When free rooms are used, fulfilled wishes are not separated – a room stays empty instead if need be. A one-sided wish counts; a mutual one counts twice. Unfulfilled wishes are listed in the report; wishes that can’t work (another group, unknown or ambiguous name) are reported beforehand as notices.</li>
+    </ul>
+    <p>The same files always give the same assignment – on every device.</p>
+
+    <h3 id="en-privacy">Privacy: your data stays with you</h3>
+    <p>People lists contain personal data. ZigBunk is therefore built so that this data <strong>never leaves your device</strong>:</p>
+    <ul>
+      <li><strong>Everything happens in your browser.</strong> ZigBunk is a single file. The complete calculation is contained in that file as a WebAssembly program and runs in the open browser window on your device.</li>
+      <li><strong>Nothing is uploaded.</strong> When you “choose” a CSV file, the browser only reads it into the open window. The page contains no code at all that sends data over the internet – not to a server and not to third parties. There are no analytics, advertising or tracking services.</li>
+      <li><strong>Not even when ZigBunk is hosted on a website.</strong> The web server only delivers the page itself, once (like any website, it logs that request with time and IP address). It never sees your lists or the result.</li>
+      <li><strong>The download is created locally.</strong> “Download result” builds the file in the browser and saves it directly to your device; it is not fetched from a server.</li>
+      <li><strong>Nothing is left behind.</strong> The data only lives in the memory of the open window and is gone as soon as you close or reload it. The browser stores just two settings: language and light/dark theme.</li>
+      <li><strong>Works offline.</strong> Once loaded, ZigBunk needs no internet connection. On a computer you can also keep the page – save it in your browser with “Save page as …” (Ctrl+S or ⌘+S) as “Webpage, HTML only” – and open it later by double-clicking, without internet.</li>
+    </ul>
+    <div class="note"><strong>Check it yourself:</strong> disconnect from the internet after opening the page – ZigBunk keeps working. Or, on a computer, open your browser’s developer tools (F12), <em>Network</em> tab: no requests appear while assigning rooms or downloading.</div>
+    <p class="muted">One limitation: browser extensions on your device can read what a page shows, as with any website. ZigBunk has no control over that.</p>
+  </article>
+  </main>
+
+  <footer>
+    <span>ZigBunk <span id="version">__VERSION__</span> · © <span id="copyright-years">2026</span> Tom J. Schneider. <span data-i18n="rights"></span></span>
+    <span data-i18n="local_note"></span>
+  </footer>
+</div>
+
+<!-- Filled right before printing (buildPrint); only this is printed. -->
+<div id="print-root"></div>
+
+<!-- Runs the WebAssembly solver; used as a Web Worker, or directly if workers are unavailable. -->
+<script type="text/plain" id="worker-src">
+// flags: 1 = as few rooms as possible, 2 = ignore room wishes (see wasm.zig)
+async function runWasm(wasmBytes, people, rooms, flags) {
+  const { instance } = await WebAssembly.instantiate(wasmBytes, {});
+  const x = instance.exports;
+  const mem = () => new Uint8Array(x.memory.buffer);
+  const put = (bytes) => { const p = x.alloc(Math.max(bytes.length, 1)); mem().set(bytes, p); return p; };
+  const pp = put(people), rp = put(rooms);
+  x.run(pp, people.length, rp, rooms.length, flags);
+  const json = new TextDecoder().decode(mem().slice(x.jsonPtr(), x.jsonPtr() + x.jsonLen()));
+  const csv = mem().slice(x.csvPtr(), x.csvPtr() + x.csvLen());
+  return { result: JSON.parse(json), csv };
+}
+self.onmessage = async (e) => {
+  const { wasm, people, rooms, flags } = e.data;
+  try {
+    const out = await runWasm(wasm, people, rooms, flags);
+    self.postMessage(out, [out.csv.buffer]);
+  } catch (err) {
+    self.postMessage({ crash: String(err && err.message || err) });
+  }
+};
+</script>
+
+<script>
+const WASM_BASE64 = "__WASM_BASE64__";
+
+// Texts
+const T = {
+  de: {
+    title: "Zimmerverteilung", subtitle: "Teilnehmende und Mitarbeitende auf Zimmer verteilen.",
+    rights: "Alle Rechte vorbehalten.", local_note: "Alle Daten bleiben auf diesem Gerät.",
+    help: "Hilfe", back: "← Zurück zur Zimmerverteilung", line_col: "Zeile",
+    w_title: "Bitte prüfen",
+    w_identical_row: (d) => `Zeile ${d.line} der Teilnehmerliste ist identisch mit Zeile ${d.first_line}. Steht hier dieselbe Person doppelt? Sie bekäme sonst zwei Betten.`,
+    step_files: "Dateien wählen", people_file: "Teilnehmerliste (Excel oder CSV)", rooms_file: "Zimmerliste (Excel oder CSV)",
+    drop_hint: "Hierher ziehen oder klicken", fewest: "Möglichst wenige Zimmer belegen",
+    fewest_hint: "Sonst werden freie Zimmer genutzt, um alle bequemer zu verteilen.",
+    tab_rooms: "Zimmerlisten", print_rooms: "Zimmerlisten drucken", print_title: "Zimmerzuteilung",
+    one_per_page: "Ein Zimmer pro Seite", one_per_page_hint: "Groß gedruckt, z. B. als Türschild.",
+    rl_meta: (cls, n, cap) => `${cls} · ${n} von ${cap} Betten belegt`,
+    wishes: "Zimmerwünsche berücksichtigen",
+    wishes_hint: "Nur wenn die Teilnehmerliste eine Spalte „Zimmerwunsch“ hat.",
+    s_wishes: "Zimmerwünsche erfüllt",
+    r_wishes: "Nicht erfüllte Zimmerwünsche",
+    r_no_unmet: (n) => `Alle ${n} Zimmerwünsche sind erfüllt.`,
+    r_unmet_line: (f, t) => `${f.name} (Zeile ${f.line}, ${f.room}) wollte zu ${t.name} (Zeile ${t.line}, ${t.room})`,
+    w_wish_unknown: (d) => `Zeile ${d.line}: Den Zimmerwunsch „${d.value}“ gibt es in der Liste nicht. Er wird ignoriert.`,
+    w_wish_ambiguous: (d) => `Zeile ${d.line}: Der Zimmerwunsch „${d.value}“ passt auf mehrere Personen. Bitte die Zeilennummer dazuschreiben, z. B. „${d.value} (Zeile 7)“. Er wird ignoriert.`,
+    w_wish_other_group: (d) => `Zeile ${d.line}: „${d.value}“ (Zeile ${d.first_line}) ist nicht in derselben Kleingruppe oder hat ein anderes Geschlecht bzw. eine andere Rolle. Zimmerwünsche gelten nur innerhalb einer Gruppe; dieser wird ignoriert.`,
+    run: "Zimmer verteilen", busy: "Wird berechnet … das dauert ein paar Sekunden.",
+    tab_table: "Zuteilung", tab_report: "Bericht", search: "Suchen …", print: "Drucken", download: "Ergebnis herunterladen",
+    theme_dark: "Dunkles Design", theme_light: "Helles Design",
+    s_people: "Personen", s_rooms: "Zimmer belegt", s_of: "von", s_splits: "Geteilte Gruppen", s_lone: "Ohne eigene Gruppe im Zimmer",
+    s_released: "Mitarbeiterzimmer an Teilnehmende", s_best: "bestmöglich",
+    r_rooms: "Zimmer", r_room: "Zimmer", r_beds: "Betten", r_used: "Belegt", r_free: "Frei", r_for: "Belegt mit",
+    r_empty: "leer", r_staff_room: "Mitarbeiterzimmer", r_released: "an Teilnehmende vergeben",
+    r_splits: "Geteilte Gruppen", r_no_splits: "Alle Gruppen sind jeweils in einem Zimmer.",
+    r_split_line: (g, c, parts) => `${g} (${c}): ${parts}`, r_in: "in",
+    r_lone: "Ohne eigene Gruppe im Zimmer", r_no_lone: "Niemand ist ohne Mitglied der eigenen Gruppe im Zimmer.",
+    r_lone_line: (n, g, r, l) => `${n} (Gruppe ${g}, Zeile ${l}) in ${r}`,
+    r_released_note: (n) => `${n} Mitarbeiterzimmer wurde${n === 1 ? "" : "n"} an Teilnehmende vergeben, weil sie sonst nicht alle untergekommen wären.`,
+    class: { "female,participant": "Teilnehmerinnen", "male,participant": "Teilnehmer", "female,staff": "Mitarbeiterinnen", "male,staff": "Mitarbeiter" },
+    class_one: { "female,participant": "Teilnehmerin", "male,participant": "Teilnehmer", "female,staff": "Mitarbeiterin", "male,staff": "Mitarbeiter" },
+    role: { staff: "Mitarbeitende", participant: "Teilnehmende" },
+    e_title: "Das hat nicht geklappt", e_people: "Teilnehmerliste", e_rooms: "Zimmerliste",
+    e_where: (file, line) => `${file}, Zeile ${line}`,
+    e_accepted: "Erlaubt:", e_names: "Mögliche Spaltennamen:",
+    e: {
+      missing_header: () => "Die Datei ist leer. Erwartet wird eine Kopfzeile mit Spaltennamen.",
+      unterminated_quote: () => "Ein Wert in Anführungszeichen wird nicht geschlossen (fehlendes \").",
+      text_after_closing_quote: (d) => `Unerwarteter Text nach dem Wert in Anführungszeichen „${d.value}“.`,
+      line_break_in_quoted_cell: () => "Ein Wert in Anführungszeichen enthält einen Zeilenumbruch.",
+      too_few_cells: (d) => `„${d.column}“ fehlt (die Zeile hat ${d.found_cells} Zellen, nötig sind mindestens ${d.expected_cells}).`,
+      too_many_cells: (d) => `Die Zeile hat mehr Zellen als die Kopfzeile (zusätzlicher Wert „${d.value}“).`,
+      missing_column: (d) => `Die Pflichtspalte „${d.column}“ fehlt in der Kopfzeile.`,
+      duplicate_column: (d) => `Die Spalte „${d.column}“ kommt zweimal vor.`,
+      blank_value: (d) => `„${d.column}“ ist leer.`,
+      unknown_sex: (d) => `„${d.value}“ ist kein gültiger Wert für „${d.column}“.`,
+      unknown_role: (d) => `„${d.value}“ ist kein gültiger Wert für „${d.column}“.`,
+      unknown_reservation: (d) => `„${d.value}“ ist kein gültiger Wert für „${d.column}“. Zimmer können nur für Mitarbeitende reserviert werden – für ein offenes Zimmer leer lassen.`,
+      invalid_capacity: (d) => `„${d.value}“ ist keine gültige Bettenzahl für „${d.column}“. Bitte eine ganze Zahl wie 6 eintragen.`,
+      duplicate_room: (d) => `Zimmer „${d.value}“ kommt doppelt vor (zuerst in Zeile ${d.first_line}).`,
+      too_many_groups: () => "Zu viele verschiedene Gruppen.",
+      old_xls: () => "Das ist eine alte Excel-Datei (.xls). Bitte in Excel als .xlsx (Excel-Arbeitsmappe) oder als CSV speichern.",
+      ods_file: () => "Das ist eine LibreOffice-Datei (.ods). Bitte in LibreOffice als .xlsx oder als CSV speichern.",
+      xlsx_unreadable: () => "Die Datei sieht wie eine Excel-Datei aus, lässt sich aber nicht lesen. Bitte noch einmal als .xlsx oder als CSV speichern.",
+      not_enough_beds: (d, t) => d.role
+        ? `Nicht genug Betten für ${t.role[d.role]}: ${d.people} Personen, aber nur ${d.beds} nutzbare Betten (${d.people - d.beds} fehlen).`
+        : `Nicht genug Betten: ${d.people} Personen, aber nur ${d.beds} Betten (${d.people - d.beds} fehlen).`,
+      rooms_do_not_divide: () => "Die Zimmer lassen sich nicht so aufteilen, dass alle ein Bett bekommen. Jedes Zimmer kann nur ein Geschlecht und eine Rolle (Teilnehmende oder Mitarbeitende) aufnehmen – die Zimmergrößen müssen für jede dieser Gruppen einzeln aufgehen.",
+      too_large: () => "Das Lager ist zu groß, um alle Zimmeraufteilungen zu prüfen.",
+      none: () => "Es wurde keine gültige Zuteilung gefunden.",
+      out_of_memory: () => "Nicht genug Speicher.",
+      invalid_result: (d) => `Interner Fehler: ungültiges Ergebnis (${d.value}). Bitte mit den Eingabedateien melden.`,
+      crash: (d) => `Interner Fehler: ${d.value}`,
+    },
+    e_people_needed: "Personen:", e_rooms_list: "Zimmer:",
+  },
+  en: {
+    title: "Room assignment", subtitle: "Assign participants and staff to rooms.",
+    rights: "All rights reserved.", local_note: "All data stays on this device.",
+    help: "Help", back: "← Back to room assignment", line_col: "Line",
+    w_title: "Please check",
+    w_identical_row: (d) => `Line ${d.line} of the people file is identical to line ${d.first_line}. Is this the same person twice? They would get two beds.`,
+    step_files: "Choose files", people_file: "People list (Excel or CSV)", rooms_file: "Room list (Excel or CSV)",
+    drop_hint: "Drop here or click", fewest: "Use as few rooms as possible",
+    fewest_hint: "Otherwise free rooms are used to spread everyone out more comfortably.",
+    tab_rooms: "Room lists", print_rooms: "Print room lists", print_title: "Room assignment",
+    one_per_page: "One room per page", one_per_page_hint: "Printed large, e.g. as a door sign.",
+    rl_meta: (cls, n, cap) => `${cls} · ${n} of ${cap} beds used`,
+    wishes: "Consider room wishes",
+    wishes_hint: "Only if the people list has a “room with” column.",
+    s_wishes: "Room wishes fulfilled",
+    r_wishes: "Room wishes not fulfilled",
+    r_no_unmet: (n) => `All ${n} room wishes are fulfilled.`,
+    r_unmet_line: (f, t) => `${f.name} (line ${f.line}, ${f.room}) wanted to be with ${t.name} (line ${t.line}, ${t.room})`,
+    w_wish_unknown: (d) => `Line ${d.line}: the room wish “${d.value}” matches nobody in the list. It is ignored.`,
+    w_wish_ambiguous: (d) => `Line ${d.line}: the room wish “${d.value}” matches several people. Please add the line number, e.g. “${d.value} (line 7)”. It is ignored.`,
+    w_wish_other_group: (d) => `Line ${d.line}: “${d.value}” (line ${d.first_line}) is not in the same small group, or has another sex or role. Room wishes only work within a group; this one is ignored.`,
+    run: "Assign rooms", busy: "Working … this takes a few seconds.",
+    tab_table: "Assignment", tab_report: "Report", search: "Search …", print: "Print", download: "Download result",
+    theme_dark: "Dark theme", theme_light: "Light theme",
+    s_people: "People", s_rooms: "Rooms used", s_of: "of", s_splits: "Split groups", s_lone: "Without own group in room",
+    s_released: "Staff rooms used by participants", s_best: "best possible",
+    r_rooms: "Rooms", r_room: "Room", r_beds: "Beds", r_used: "Used", r_free: "Free", r_for: "Occupied by",
+    r_empty: "empty", r_staff_room: "staff room", r_released: "given to participants",
+    r_splits: "Split groups", r_no_splits: "Every group is in a single room.",
+    r_split_line: (g, c, parts) => `${g} (${c}): ${parts}`, r_in: "in",
+    r_lone: "Without own group in room", r_no_lone: "Everyone shares their room with a member of their group.",
+    r_lone_line: (n, g, r, l) => `${n} (group ${g}, line ${l}) in ${r}`,
+    r_released_note: (n) => `${n} staff room${n === 1 ? " was" : "s were"} given to participants because they would not have fit otherwise.`,
+    class: { "female,participant": "female participants", "male,participant": "male participants", "female,staff": "female staff", "male,staff": "male staff" },
+    class_one: { "female,participant": "female participant", "male,participant": "male participant", "female,staff": "female staff member", "male,staff": "male staff member" },
+    role: { staff: "staff", participant: "participants" },
+    e_title: "That did not work", e_people: "people file", e_rooms: "rooms file",
+    e_where: (file, line) => `${file}, line ${line}`,
+    e_accepted: "Accepted:", e_names: "Accepted column names:",
+    e: {
+      missing_header: () => "The file is empty; expected a header line with column names.",
+      unterminated_quote: () => "A quoted value is never closed (missing \").",
+      text_after_closing_quote: (d) => `Unexpected text after the quoted value "${d.value}".`,
+      line_break_in_quoted_cell: () => "A quoted value contains a line break, which is not allowed.",
+      too_few_cells: (d) => `"${d.column}" is missing (the row has ${d.found_cells} cells, needs at least ${d.expected_cells}).`,
+      too_many_cells: (d) => `The row has more cells than the header (extra value "${d.value}").`,
+      missing_column: (d) => `Required column "${d.column}" not found in the header.`,
+      duplicate_column: (d) => `Column "${d.column}" appears twice in the header.`,
+      blank_value: (d) => `"${d.column}" is empty.`,
+      unknown_sex: (d) => `"${d.value}" is not a valid value for "${d.column}".`,
+      unknown_role: (d) => `"${d.value}" is not a valid value for "${d.column}".`,
+      unknown_reservation: (d) => `"${d.value}" is not a valid value for "${d.column}"; rooms can only be reserved for staff. Leave it empty for an open room.`,
+      invalid_capacity: (d) => `"${d.value}" is not a valid number of beds for "${d.column}"; use a whole number like 6.`,
+      duplicate_room: (d) => `Room "${d.value}" appears twice (first on line ${d.first_line}).`,
+      too_many_groups: () => "Too many different groups.",
+      old_xls: () => "This is an old Excel file (.xls). Please save it in Excel as .xlsx (Excel workbook) or as CSV.",
+      ods_file: () => "This is a LibreOffice file (.ods). Please save it in LibreOffice as .xlsx or as CSV.",
+      xlsx_unreadable: () => "This looks like an Excel file but cannot be read. Please save it again as .xlsx or as CSV.",
+      not_enough_beds: (d, t) => d.role
+        ? `Not enough beds for ${t.role[d.role]}: ${d.people} people, ${d.beds} beds they may use (${d.people - d.beds} missing).`
+        : `Not enough beds: ${d.people} people, ${d.beds} beds (${d.people - d.beds} missing).`,
+      rooms_do_not_divide: () => "The rooms cannot be divided so that everyone gets a bed. Every room holds only one sex and one role (staff or participants), so the room sizes must add up for each of these separately.",
+      too_large: () => "The camp is too large to check all room divisions.",
+      none: () => "No valid room assignment found.",
+      out_of_memory: () => "Out of memory.",
+      invalid_result: (d) => `Internal error: invalid result (${d.value}). Please report this together with the input files.`,
+      crash: (d) => `Internal error: ${d.value}`,
+    },
+    e_people_needed: "People:", e_rooms_list: "Rooms:",
+  },
+};
+
+// State
+const store = {
+  get(k) { try { return localStorage.getItem("zigbunk." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("zigbunk." + k, v); } catch {} },
+};
+const state = {
+  lang: store.get("lang") === "en" ? "en" : "de",
+  theme: document.documentElement.dataset.theme, // set by the script in <head>
+  files: { people: null, rooms: null },
+  response: null, csv: null, tab: "table", sort: null, query: "",
+};
+const $ = (id) => document.getElementById(id);
+const t = () => T[state.lang];
+
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") el.className = v; else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+// Language and theme
+function applyLanguage() {
+  document.documentElement.lang = state.lang;
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    if (el.id === "people-name" && state.files.people) continue;
+    if (el.id === "rooms-name" && state.files.rooms) continue;
+    el.textContent = t()[el.dataset.i18n];
+  }
+  $("search").placeholder = t().search;
+  for (const a of document.querySelectorAll("#help-view article")) a.hidden = a.dataset.lang !== state.lang;
+  $("help-btn").title = t().help;
+  $("help-btn").setAttribute("aria-label", t().help);
+  $("help-back").textContent = t().back;
+  $("lang-de").setAttribute("aria-pressed", state.lang === "de");
+  $("lang-en").setAttribute("aria-pressed", state.lang === "en");
+  applyTheme();
+  render();
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  const dark = state.theme === "dark";
+  $("theme").title = dark ? t().theme_light : t().theme_dark;
+  $("theme-icon").innerHTML = dark
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+}
+
+// Help view
+// Opened with the "?" button or a link ending in #hilfe / #help (or a section
+// anchor like #de-format). The app keeps its state while the help is shown.
+function showHelp(on) {
+  $("app-view").hidden = on;
+  $("help-view").hidden = !on;
+  $("help-btn").setAttribute("aria-pressed", on);
+  try {
+    const hash = on ? (state.lang === "de" ? "#hilfe" : "#help") : "";
+    history.replaceState(null, "", location.pathname + location.search + hash);
+  } catch {}
+  window.scrollTo(0, 0);
+}
+$("help-btn").onclick = () => showHelp($("help-view").hidden);
+$("help-back").onclick = () => showHelp(false);
+
+$("lang-de").onclick = () => { state.lang = "de"; store.set("lang", "de"); applyLanguage(); };
+$("lang-en").onclick = () => { state.lang = "en"; store.set("lang", "en"); applyLanguage(); };
+$("theme").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; store.set("theme", state.theme); applyTheme(); };
+
+// Files
+function setupDrop(kind) {
+  const drop = $("drop-" + kind), input = $(kind + "-input");
+  const take = (file) => {
+    if (!file) return;
+    state.files[kind] = file;
+    drop.classList.add("filled");
+    $(kind + "-name").textContent = file.name;
+    $("run").disabled = !(state.files.people && state.files.rooms);
+  };
+  input.onchange = () => take(input.files[0]);
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); take(e.dataTransfer.files[0]); };
+}
+setupDrop("people");
+setupDrop("rooms");
+
+// Running
+let wasmBytes = null;
+function wasm() {
+  if (!wasmBytes) wasmBytes = Uint8Array.from(atob(WASM_BASE64), (c) => c.charCodeAt(0));
+  return wasmBytes;
+}
+
+function solveInWorker(message) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      const url = URL.createObjectURL(new Blob([$("worker-src").textContent], { type: "text/javascript" }));
+      worker = new Worker(url);
+    } catch (err) { reject(err); return; }
+    worker.onmessage = (e) => { worker.terminate(); resolve(e.data); };
+    worker.onerror = (e) => { worker.terminate(); reject(e); };
+    worker.postMessage(message);
+  });
+}
+
+async function solveInPage(message) {
+  const runWasm = new Function($("worker-src").textContent.split("self.onmessage")[0] + "; return runWasm;")();
+  try { return await runWasm(message.wasm, message.people, message.rooms, message.flags); }
+  catch (err) { return { crash: String(err && err.message || err) }; }
+}
+
+$("run").onclick = async () => {
+  $("run").disabled = true;
+  $("busy").classList.add("on");
+  $("error").hidden = true;
+  try {
+    const message = {
+      wasm: wasm().slice(),
+      people: new Uint8Array(await state.files.people.arrayBuffer()),
+      rooms: new Uint8Array(await state.files.rooms.arrayBuffer()),
+      flags: ($("fewest").checked ? 1 : 0) | ($("wishes").checked ? 0 : 2),
+    };
+    let out;
+    try { out = await solveInWorker(message); }
+    catch { out = await solveInPage(message); } // e.g. workers blocked for local files
+    if (out.crash) {
+      state.response = { ok: false, error: { stage: "internal", problem: "crash", value: out.crash } };
+      state.csv = null;
+    } else {
+      state.response = out.result;
+      state.csv = out.csv;
+    }
+    state.sort = null;
+    state.query = "";
+    $("search").value = "";
+    render();
+  } finally {
+    $("busy").classList.remove("on");
+    $("run").disabled = !(state.files.people && state.files.rooms);
+  }
+};
+
+// Rendering
+function className(c, count) { return c ? t()[count === 1 ? "class_one" : "class"][c.sex + "," + c.role] : ""; }
+
+function render() {
+  const r = state.response;
+  $("error").hidden = !(r && !r.ok);
+  $("results").hidden = !(r && r.ok);
+  renderWarnings(r);
+  if (!r) return;
+  if (!r.ok) { renderError(r); return; }
+  renderStats(r);
+  renderTable(r);
+  renderReport(r);
+  renderRoomLists(r);
+  for (const tab of ["table", "report", "rooms"]) {
+    $("tab-" + tab).setAttribute("aria-selected", state.tab === tab);
+    document.querySelector(`[data-tab="${tab}"]`).hidden = state.tab !== tab;
+  }
+  $("search").hidden = state.tab !== "table";
+  $("print").hidden = state.tab === "rooms"; // the room lists have their own print button
+}
+
+function renderError(r) {
+  const d = r.error, tx = t();
+  const box = $("error");
+  box.replaceChildren(h("h3", {}, tx.e_title));
+  const text = (tx.e[d.problem] || tx.e.none)(d, tx);
+  if (d.stage === "people" || d.stage === "rooms") {
+    const file = d.stage === "people" ? tx.e_people : tx.e_rooms;
+    const name = state.files[d.stage] ? ` (${state.files[d.stage].name})` : "";
+    box.append(h("p", {}, h("strong", {}, (d.line ? tx.e_where(file + name, d.line) : file + name) + ": "), text)); // line 0: about the whole file
+    const acc = r.accepted;
+    const list = d.problem === "unknown_sex" ? acc.sex
+      : d.problem === "unknown_role" ? acc.role
+      : d.problem === "unknown_reservation" ? acc.staff
+      : d.problem === "missing_column" ? acc.columns[d.column] : null;
+    if (list) box.append(h("p", {}, (d.problem === "missing_column" ? tx.e_names : tx.e_accepted) + " ",
+      list.map((s, i) => [i ? ", " : "", h("code", {}, s)])));
+  } else {
+    box.append(h("p", {}, text));
+    if (d.problem === "rooms_do_not_divide") {
+      box.append(h("p", {}, tx.e_people_needed + " " + d.classes.filter((c) => c.people > 0)
+        .map((c) => `${c.people} ${className(c, c.people)}`).join(", ")));
+      box.append(h("p", {}, tx.e_rooms_list + " " + d.rooms
+        .map((x) => `${x.id} (${x.capacity}${x.staff_room ? ", " + tx.r_staff_room : ""})`).join(", ")));
+    }
+  }
+}
+
+function renderStats(r) {
+  const s = r.summary, tx = t();
+  const stat = (value, label, cls) => h("div", { class: "stat " + (cls || "") }, h("div", { class: "value" }, value), h("div", { class: "label" }, label));
+  const tiles = [
+    stat(s.people, tx.s_people),
+    stat(`${s.rooms_used} ${tx.s_of} ${s.rooms}`, tx.s_rooms + (s.optimal ? ` (${tx.s_best})` : "")),
+    stat(s.group_splits, tx.s_splits, s.group_splits ? "" : "good"),
+    stat(s.lone_members, tx.s_lone, s.lone_members ? "attention" : "good"),
+  ];
+  if (s.wishes) tiles.push(stat(`${s.wishes_met} ${tx.s_of} ${s.wishes}`, tx.s_wishes, s.wishes_met === s.wishes ? "good" : ""));
+  if (s.released_rooms) tiles.push(stat(s.released_rooms, tx.s_released, "attention"));
+  $("stats").replaceChildren(...tiles);
+}
+
+function renderWarnings(r) {
+  const box = $("warnings");
+  const list = (r && r.warnings) || [];
+  box.hidden = list.length === 0;
+  if (!list.length) return;
+  const tx = t();
+  box.replaceChildren(h("h3", {}, tx.w_title), ...list.map((w) => h("p", {}, tx["w_" + w.kind](w))));
+}
+
+// Table columns: 0 = line in the people file (GUI only), 1 = room, then
+// the people file's columns as written.
+const LINE_COL = 0, ROOM_COL = 1;
+
+// `target`: the table element to fill; `filtered`: apply the search box
+// (the printout always shows everyone).
+function renderTable(r, target = $("table"), filtered = true) {
+  const { rows, lines } = r.table;
+  const header = [t().line_col, ...r.table.header];
+  const roomOrder = new Map(r.rooms.map((x, i) => [x.id, i]));
+  let list = rows.map((cells, i) => ({ cells: [String(lines[i]), ...cells], line: lines[i], i }));
+  const q = filtered ? state.query.trim().toLowerCase() : "";
+  if (q) list = list.filter((row) => row.cells.some((c) => c.toLowerCase().includes(q)));
+  if (state.sort) {
+    const { col, dir } = state.sort;
+    const coll = new Intl.Collator(state.lang, { numeric: true, sensitivity: "base" });
+    list.sort((a, b) => {
+      if (col === LINE_COL) return dir * (a.line - b.line);
+      const x = a.cells[col] ?? "", y = b.cells[col] ?? "";
+      const byRoom = col === ROOM_COL && roomOrder.has(x) && roomOrder.has(y) ? roomOrder.get(x) - roomOrder.get(y) : 0;
+      return dir * (byRoom || coll.compare(x, y)) || a.i - b.i;
+    });
+  }
+  const head = h("tr", {}, header.map((name, col) => {
+    const active = state.sort && state.sort.col === col;
+    const th = h("th", { class: col === LINE_COL ? "num" : "" }, name, h("span", { class: "arrow" }, active ? (state.sort.dir > 0 ? "▲" : "▼") : ""));
+    th.onclick = () => {
+      state.sort = active && state.sort.dir > 0 ? { col, dir: -1 } : active ? null : { col, dir: 1 };
+      renderTable(r);
+    };
+    return th;
+  }));
+  // Shade rows room by room so rooms stand out.
+  let shade = false, prev = null;
+  const body = list.map((row, i) => {
+    const newRoom = row.cells[ROOM_COL] !== prev;
+    if (newRoom) { shade = !shade; prev = row.cells[ROOM_COL]; }
+    const cls = [shade ? "" : "alt", newRoom && i > 0 ? "room-start" : ""].join(" ").trim();
+    return h("tr", { class: cls }, row.cells.map((c, col) => h("td", { class: col === LINE_COL ? "num muted" : "" }, c)));
+  });
+  target.replaceChildren(h("thead", {}, head), h("tbody", {}, body));
+}
+
+function renderReport(r) {
+  const tx = t();
+  const out = [];
+  if (r.summary.released_rooms) out.push(h("p", { class: "message" }, tx.r_released_note(r.summary.released_rooms)));
+
+  out.push(h("h3", {}, tx.r_rooms));
+  const rows = r.rooms.map((x, i) => h("tr", { class: i % 2 ? "alt" : "" },
+    h("td", {}, x.id, x.staff_room ? [" ", h("span", { class: "badge staff" }, tx.r_staff_room)] : null),
+    h("td", { class: "num" }, x.capacity),
+    h("td", { class: "num" }, x.occupants),
+    h("td", { class: "num" }, x.capacity - x.occupants),
+    h("td", {}, x.class ? className(x.class) : h("span", { class: "muted" }, tx.r_empty),
+      x.released ? [" ", h("span", { class: "badge warn" }, tx.r_released)] : null)));
+  out.push(h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, tx.r_room), h("th", { class: "num" }, tx.r_beds), h("th", { class: "num" }, tx.r_used),
+      h("th", { class: "num" }, tx.r_free), h("th", {}, tx.r_for))),
+    h("tbody", {}, rows))));
+
+  out.push(h("h3", {}, tx.r_splits));
+  out.push(r.splits.length
+    ? h("ul", {}, r.splits.map((s) => h("li", {}, tx.r_split_line(s.group, className(s.class),
+        s.parts.map((p) => `${p.count} ${tx.r_in} ${p.room}`).join(" + ")))))
+    : h("p", { class: "muted" }, tx.r_no_splits));
+
+  out.push(h("h3", {}, tx.r_lone));
+  out.push(r.lone.length
+    ? h("ul", {}, r.lone.map((x) => h("li", {}, tx.r_lone_line(x.name, x.group, x.room, x.line))))
+    : h("p", { class: "muted" }, tx.r_no_lone));
+
+  if (r.summary.wishes) {
+    out.push(h("h3", {}, tx.r_wishes));
+    out.push(r.unmet_wishes.length
+      ? h("ul", {}, r.unmet_wishes.map((w) => h("li", {}, tx.r_unmet_line(w.from, w.to))))
+      : h("p", { class: "muted" }, tx.r_no_unmet(r.summary.wishes)));
+  }
+
+  $("report").replaceChildren(...out);
+}
+
+$("tab-table").onclick = () => { state.tab = "table"; render(); };
+$("tab-report").onclick = () => { state.tab = "report"; render(); };
+$("tab-rooms").onclick = () => { state.tab = "rooms"; render(); };
+
+// One card per occupied room, names in alphabetical order.
+function renderRoomLists(r) {
+  const tx = t();
+  const coll = new Intl.Collator(state.lang, { sensitivity: "base", numeric: true });
+  const cards = r.rooms.filter((x) => x.occupants > 0).map((x) => h("section", { class: "roomcard" },
+    h("h4", {}, x.id),
+    h("div", { class: "meta" }, tx.rl_meta(className(x.class, x.occupants), x.occupants, x.capacity)),
+    h("ul", {}, [...x.people].sort((a, b) => coll.compare(a.name, b.name) || a.line - b.line)
+      .map((p) => h("li", {}, h("span", {}, p.name), h("span", { class: "grp" }, p.group))))));
+  $("roomlists").replaceChildren(...cards);
+}
+
+// Printing: buildPrint fills #print-root with "report", "rooms" (overview),
+// "doors" (one room per page) or "help".
+const VERSION = "__VERSION__";
+
+// Always with leading zeros: DD.MM.YYYY in German, DD/MM/YYYY in English.
+function formatDate(d) {
+  const two = (n) => String(n).padStart(2, "0");
+  const sep = state.lang === "de" ? "." : "/";
+  return [two(d.getDate()), two(d.getMonth() + 1), String(d.getFullYear())].join(sep);
+}
+
+// Title block of a printout: title and date on the left, the ZigBunk logo
+// (a copy of the one in the page header) on the right.
+function printTitle(title) {
+  const date = formatDate(new Date());
+  const logo = h("div", { class: "print-logo", "aria-hidden": "true" }, ...printCopy(document.querySelector("header .wordmark")).childNodes);
+  return h("div", { class: "print-head" },
+    h("div", {}, h("h1", {}, title), h("p", {}, `${date} · ZigBunk ${VERSION}`)),
+    logo);
+}
+
+// A copy of an element for printing: visible, without ids (no duplicates).
+function printCopy(el) {
+  const copy = el.cloneNode(true);
+  copy.hidden = false;
+  copy.removeAttribute("id");
+  for (const inner of copy.querySelectorAll("[id]")) inner.removeAttribute("id");
+  return copy;
+}
+
+function buildPrint(kind) {
+  const r = state.response, tx = t();
+  let content;
+  if (kind === "report") {
+    const table = h("table", { class: "data" });
+    renderTable(r, table, false);
+    content = [printTitle(tx.print_title), printCopy($("stats")), h("div", { class: "table-wrap" }, table), printCopy($("report"))];
+  } else if (kind === "rooms") {
+    content = [printTitle(tx.tab_rooms), printCopy($("roomlists"))];
+  } else if (kind === "help") {
+    content = [h("div", { class: "docs" }, printCopy(document.querySelector(`#help-view article[data-lang="${state.lang}"]`)))];
+  }
+  const root = $("print-root");
+  if (kind === "doors") {
+    root.replaceChildren(h("div", { class: "doors" }, printCopy($("roomlists"))));
+  } else {
+    const margin = () => h("tr", {}, h("td", {}));
+    root.replaceChildren(h("table", { class: "print-frame" },
+      h("thead", {}, margin()), h("tfoot", {}, margin()),
+      h("tbody", {}, h("tr", {}, h("td", {}, content)))));
+  }
+  document.body.classList.add("printing");
+}
+
+function printNow(kind) {
+  buildPrint(kind);
+  window.print();
+}
+
+$("print-rooms").onclick = () => printNow($("one-per-page").checked ? "doors" : "rooms");
+
+// Ctrl+P / Cmd+P: print whatever is on screen in the same clean form.
+window.addEventListener("beforeprint", () => {
+  if (document.body.classList.contains("printing")) return; // prepared by a button
+  if (!$("help-view").hidden) buildPrint("help");
+  else if (state.response && state.response.ok) buildPrint(state.tab === "rooms" ? "rooms" : "report");
+});
+window.addEventListener("afterprint", () => {
+  document.body.classList.remove("printing");
+  $("print-root").replaceChildren();
+});
+$("search").oninput = (e) => { state.query = e.target.value; renderTable(state.response); };
+$("print").onclick = () => printNow("report");
+
+// Download
+$("download").onclick = async () => {
+  if (!state.csv) return;
+  const name = state.response.file_name;
+  const excel = name.endsWith(".xlsx");
+  const type = excel ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv";
+  const blob = new Blob([state.csv], { type });
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: excel ? "Excel" : "CSV", accept: { [type]: [excel ? ".xlsx" : ".csv"] } }] });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return; // user cancelled
+    }
+  }
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+
+// Copyright years up to the current year.
+{
+  const first = 2026, now = new Date().getFullYear();
+  $("copyright-years").textContent = now > first ? `${first}–${now}` : String(first);
+}
+
+applyLanguage();
+if (/^#(hilfe|help|de-|en-)/.test(location.hash)) {
+  const target = location.hash;
+  showHelp(true);
+  if (target.includes("-")) document.querySelector(target)?.scrollIntoView();
+}
+</script>
+</body>
+</html>

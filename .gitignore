@@ -1,0 +1,16 @@
+# Build output and cache
+zig-out/
+.zig-cache/
+zig-cache/
+
+# Example data
+examples/
+
+# Program output and any other CSV data (people lists contain personal data)
+*.csv
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

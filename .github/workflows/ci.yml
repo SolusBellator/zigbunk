@@ -1,0 +1,123 @@
+# Builds and releases ZigBunk when the version in build.zig.zon has no
+# release yet: tag v<version>, the command-line program for six platforms
+# and the web version as a single HTML file. Without a new version, the run
+# stops after a quick check.
+#
+# To release: bump .version in build.zig.zon and push to master.
+# "Run workflow" (manual) always builds; it releases only a new version.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.release.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: build.zig.zon
+          sparse-checkout-cone-mode: false
+
+      - name: Read version from build.zig.zon
+        id: version
+        run: |
+          version=$(sed -n 's/^[[:space:]]*\.version = "\(.*\)",.*/\1/p' build.zig.zon)
+          if [ -z "$version" ]; then echo "No .version in build.zig.zon" >&2; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Is there a release for this version yet?
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "v$VERSION is already released; skipping the build."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+            echo "v$VERSION is new; building."
+          fi
+
+  build:
+    name: Test and build
+    needs: check
+    if: needs.check.outputs.new == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Installs the Zig version from minimum_zig_version in build.zig.zon.
+      - uses: mlugg/setup-zig@v2
+
+      - name: Test
+        run: zig build test --summary all
+
+      - name: Build the command-line program for all platforms
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in x86_64-windows aarch64-windows x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos; do
+            rm -rf zig-out/bin
+            zig build -Dtarget="$target" -Doptimize=ReleaseFast -Dstrip=true
+            name="zigbunk-$VERSION-${target%-musl}"
+            if [[ "$target" == *windows* ]]; then
+              (cd zig-out/bin && zip -q "../../dist/$name.zip" zigbunk.exe)
+            else
+              tar -czf "dist/$name.tar.gz" -C zig-out/bin zigbunk
+            fi
+          done
+
+      - name: Build the web version
+        run: |
+          zig build web
+          cp zig-out/web/zigbunk.html "dist/zigbunk-$VERSION.html"
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zigbunk-${{ env.VERSION }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: [check, build]
+    if: needs.check.outputs.new == 'true' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: zigbunk-${{ needs.check.outputs.version }}
+          path: dist
+
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ZigBunk $VERSION" \
+            --generate-notes
