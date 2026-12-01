@@ -80,9 +80,9 @@ jobs:
             zig build -Dtarget="$target" -Doptimize=ReleaseFast -Dstrip=true
             name="zigbunk-$VERSION-${target%-musl}"
             if [[ "$target" == *windows* ]]; then
-              (cd zig-out/bin && zip -q "../../dist/$name.zip" zigbunk.exe)
+              zip -q -j "dist/$name.zip" zig-out/bin/zigbunk.exe LICENSE
             else
-              tar -czf "dist/$name.tar.gz" -C zig-out/bin zigbunk
+              tar -czf "dist/$name.tar.gz" -C zig-out/bin zigbunk -C "$GITHUB_WORKSPACE" LICENSE
             fi
           done
 
@@ -90,6 +90,7 @@ jobs:
         run: |
           zig build web
           cp zig-out/web/zigbunk.html "dist/zigbunk-$VERSION.html"
+          cp LICENSE dist/
           ls -l dist
 
       - uses: actions/upload-artifact@v4
