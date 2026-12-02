@@ -90,6 +90,23 @@ pub fn main(init: std.process.Init) !void {
     std.process.exit(status);
 }
 
+fn writeWarnings(err: *Io.Writer, path: []const u8, warnings: []const csv.Warning, ignore_wishes: bool) Io.Writer.Error!void {
+    for (warnings) |warning| {
+        if (ignore_wishes and warning.isAboutWishes()) continue;
+        try err.print("note: {s}, line {d}: ", .{ path, warning.line });
+        switch (warning.kind) {
+            .identical_row => try err.print("identical to line {d} - is this the same person twice?", .{warning.first_line}),
+            .wish_unknown => try err.print("room wish '{s}' matches nobody in the list; ignored", .{warning.value}),
+            .wish_ambiguous => try err.print("room wish '{s}' matches several people; add the line number, e.g. '{s} (line 7)'; ignored", .{ warning.value, warning.value }),
+            .wish_other_group => try err.print("room wish '{s}' (line {d}) is not in the same group, or has another sex or role; wishes only work within a group; ignored", .{ warning.value, warning.first_line }),
+            .total_row => try err.writeAll("looks like a total row (Gesamt, Total, ...); skipped"),
+            .unnamed_row => try err.writeAll("has no name (a total row?); skipped"),
+        }
+        try err.writeByte('\n');
+    }
+    try err.flush(); // show notes before the (longer) solving step
+}
+
 fn run(arena: std.mem.Allocator, io: Io, args: Args, out: *Io.Writer, err: *Io.Writer) !void {
     var diag: csv.Diagnostic = .{};
 
@@ -102,19 +119,7 @@ fn run(arena: std.mem.Allocator, io: Io, args: Args, out: *Io.Writer, err: *Io.W
             return error.Reported;
         },
     };
-    for (people_file.warnings) |warning| {
-        const is_wish = warning.kind != .identical_row;
-        if (is_wish and args.ignore_wishes) continue;
-        try err.print("note: {s}, line {d}: ", .{ args.people_path, warning.line });
-        switch (warning.kind) {
-            .identical_row => try err.print("identical to line {d} - is this the same person twice?", .{warning.first_line}),
-            .wish_unknown => try err.print("room wish '{s}' matches nobody in the list; ignored", .{warning.value}),
-            .wish_ambiguous => try err.print("room wish '{s}' matches several people; add the line number, e.g. '{s} (line 7)'; ignored", .{ warning.value, warning.value }),
-            .wish_other_group => try err.print("room wish '{s}' (line {d}) is not in the same group, or has another sex or role; wishes only work within a group; ignored", .{ warning.value, warning.first_line }),
-        }
-        try err.writeByte('\n');
-    }
-    try err.flush(); // show notes before the (longer) solving step
+    try writeWarnings(err, args.people_path, people_file.warnings, args.ignore_wishes);
 
     const rooms_bytes = try readInput(arena, io, args.rooms_path, err);
     const rooms_file = csv.parseRoomsFile(arena, rooms_bytes, &diag) catch |e| switch (e) {
@@ -124,6 +129,7 @@ fn run(arena: std.mem.Allocator, io: Io, args: Args, out: *Io.Writer, err: *Io.W
             return error.Reported;
         },
     };
+    try writeWarnings(err, args.rooms_path, rooms_file.warnings, args.ignore_wishes);
 
     // Without -o, name the output in the language of the input headers.
     const output_path = args.output_path orelse defaultOutputName(people_file.format, rooms_file.format);

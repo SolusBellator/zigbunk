@@ -258,6 +258,29 @@ fn allBlank(cells: []const []const u8) bool {
     return true;
 }
 
+fn isBlank(cell: []const u8) bool {
+    return std.mem.trim(u8, cell, " \t").len == 0;
+}
+
+/// A sum row like "Gesamt", "Summe: 42" or "Total beds": its first filled
+/// cell starts with such a word. It is neither a person nor a room.
+fn isTotalRow(cells: []const []const u8) bool {
+    const words = [_][]const u8{ "gesamt", "insgesamt", "summe", "gesamtsumme", "gesamtzahl", "total", "totals", "sum" };
+    for (cells) |raw| {
+        const cell = std.mem.trim(u8, raw, " \t");
+        if (cell.len == 0) continue;
+        for (words) |word| {
+            if (cell.len < word.len or !std.ascii.eqlIgnoreCase(cell[0..word.len], word)) continue;
+            // "Gesamt", "Gesamt: 42", "Summe Betten", but not "Gesamtschule".
+            if (cell.len == word.len) return true;
+            const next = cell[word.len];
+            if (!std.ascii.isAlphabetic(next) and next < 0x80) return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 pub const PeopleColumn = enum {
     name,
     sex,
@@ -500,12 +523,26 @@ pub const Warning = struct {
         /// A room wish names someone from another group, or of the other sex
         /// or role (`first_line` = that person); wishes only work within a group.
         wish_other_group,
+        /// A sum row ("Gesamt", "Total", ...); it was skipped.
+        total_row,
+        /// A row without a name (people) or room name (rooms), such as a
+        /// sum row without a label; it was skipped.
+        unnamed_row,
     },
+    /// The file the line is in.
+    file: enum { people, rooms } = .people,
     /// Line of the row the notice is about (for wishes: the wisher).
     line: u32,
     /// The other line involved, or 0.
     first_line: u32 = 0,
     value: []const u8 = "",
+
+    pub fn isAboutWishes(self: Warning) bool {
+        return switch (self.kind) {
+            .wish_unknown, .wish_ambiguous, .wish_other_group => true,
+            .identical_row, .total_row, .unnamed_row => false,
+        };
+    }
 };
 
 pub const PeopleFile = struct {
@@ -547,6 +584,14 @@ pub fn parsePeopleFile(
     var wish_texts: std.ArrayList([]const u8) = .empty; // per person
 
     while (try tokens.next(arena, diag)) |row| {
+        if (isTotalRow(row.cells)) {
+            try warnings.append(arena, .{ .kind = .total_row, .line = row.line });
+            continue;
+        }
+        if (isBlank(header.get(row, .name))) {
+            try warnings.append(arena, .{ .kind = .unnamed_row, .line = row.line });
+            continue;
+        }
         try header.checkWidth(row, diag);
         const name = try header.require(row, .name, diag);
         const sex_text = try header.require(row, .sex, diag);
@@ -714,17 +759,32 @@ pub fn parseRooms(arena: Allocator, bytes: []const u8, diag: *Diagnostic) Error!
     return (try parseRoomsFile(arena, bytes, diag)).rooms;
 }
 
-/// Like `parseRooms`, but also returns the file's format.
-pub fn parseRoomsFile(arena: Allocator, bytes: []const u8, diag: *Diagnostic) Error!struct { rooms: []model.Room, format: Format } {
+pub const RoomsFile = struct {
+    rooms: []model.Room,
+    format: Format,
+    warnings: []const Warning,
+};
+
+/// Like `parseRooms`, but also returns the file's format and warnings.
+pub fn parseRoomsFile(arena: Allocator, bytes: []const u8, diag: *Diagnostic) Error!RoomsFile {
     var tokens, var format = try Source.open(arena, bytes, diag);
     const header: Header(RoomColumn) = try .read(&tokens, arena, diag);
     format.header = header.record.cells;
     format.key_column = header.name(.room);
 
     var rooms: std.ArrayList(model.Room) = .empty;
+    var warnings: std.ArrayList(Warning) = .empty;
     var seen: std.StringHashMapUnmanaged(u32) = .empty; // room id -> first line
 
     while (try tokens.next(arena, diag)) |row| {
+        if (isTotalRow(row.cells)) {
+            try warnings.append(arena, .{ .kind = .total_row, .file = .rooms, .line = row.line });
+            continue;
+        }
+        if (isBlank(header.get(row, .room))) {
+            try warnings.append(arena, .{ .kind = .unnamed_row, .file = .rooms, .line = row.line });
+            continue;
+        }
         try header.checkWidth(row, diag);
         const id = try header.require(row, .room, diag);
         const capacity_text = try header.require(row, .capacity, diag);
@@ -762,7 +822,7 @@ pub fn parseRoomsFile(arena: Allocator, bytes: []const u8, diag: *Diagnostic) Er
 
         try rooms.append(arena, .{ .id = id, .capacity = capacity, .reserved_for = reserved_for });
     }
-    return .{ .rooms = try rooms.toOwnedSlice(arena), .format = format };
+    return .{ .rooms = try rooms.toOwnedSlice(arena), .format = format, .warnings = warnings.items };
 }
 
 /// The people file with a room column, sorted by room (in rooms.csv order,
@@ -1136,6 +1196,77 @@ test "parseRooms reads files with and without the reservation column" {
     try testing.expectEqual(@as(?model.Role, null), german[0].reserved_for);
     try testing.expectEqual(@as(?model.Role, .staff), german[1].reserved_for);
     try testing.expectEqual(@as(?model.Role, .staff), german[2].reserved_for);
+}
+
+test "total rows are skipped with a warning" {
+    var arena = testArena();
+    defer arena.deinit();
+    var groups: model.NamePool(model.GroupId) = .empty;
+    var diag: Diagnostic = .{};
+
+    const rooms = try parseRoomsFile(arena.allocator(),
+        "Zimmer;Betten\n" ++
+            "A1;6\n" ++
+            "A2;4\n" ++
+            "Gesamt;10\n", // line 4
+        &diag,
+    );
+    try testing.expectEqual(@as(usize, 2), rooms.rooms.len);
+    try testing.expectEqual(@as(usize, 1), rooms.warnings.len);
+    try testing.expectEqual(Warning{ .kind = .total_row, .file = .rooms, .line = 4 }, rooms.warnings[0]);
+
+    const people = try parsePeopleFile(arena.allocator(),
+        "Nr.;Name;Geschlecht;Rolle;Gruppe\n" ++
+            "1;Anna;w;TN;Adler\n" ++
+            "2;Ben;m;TN;Adler\n" ++
+            ";Summe: 2;;;\n", // line 4: the label is not in the first column
+        &groups,
+        &diag,
+    );
+    try testing.expectEqual(@as(usize, 2), people.people.len);
+    try testing.expectEqual(@as(usize, 1), people.warnings.len);
+    try testing.expectEqual(Warning{ .kind = .total_row, .line = 4 }, people.warnings[0]);
+}
+
+test "rows without a name or room name are skipped with a warning" {
+    var arena = testArena();
+    defer arena.deinit();
+    var groups: model.NamePool(model.GroupId) = .empty;
+    var diag: Diagnostic = .{};
+
+    const rooms = try parseRoomsFile(arena.allocator(),
+        "Zimmer;Betten\n" ++
+            "A1;6\n" ++
+            "A2;4\n" ++
+            ";10\n", // line 4: =SUMME(...) without a label
+        &diag,
+    );
+    try testing.expectEqual(@as(usize, 2), rooms.rooms.len);
+    try testing.expectEqual(@as(usize, 1), rooms.warnings.len);
+    try testing.expectEqual(Warning{ .kind = .unnamed_row, .file = .rooms, .line = 4 }, rooms.warnings[0]);
+
+    const people = try parsePeopleFile(arena.allocator(),
+        "Name;Geschlecht;Rolle;Gruppe\n" ++
+            "Anna;w;TN;Adler\n" ++
+            " ;w;TN;Adler\n" ++ // line 3: someone without a name
+            ";2\n", // line 4: a count, and too short to be a person
+        &groups,
+        &diag,
+    );
+    try testing.expectEqual(@as(usize, 1), people.people.len);
+    try testing.expectEqual(@as(usize, 2), people.warnings.len);
+    try testing.expectEqual(Warning{ .kind = .unnamed_row, .line = 3 }, people.warnings[0]);
+    try testing.expectEqual(Warning{ .kind = .unnamed_row, .line = 4 }, people.warnings[1]);
+}
+
+test "isTotalRow" {
+    const yes = [_][]const u8{ "Gesamt", "gesamt:", "Insgesamt 42", " SUMME Betten", "Gesamtsumme", "Total", "Totals:", "Sum", "Gesamt=42" };
+    for (yes) |cell| try testing.expect(isTotalRow(&.{cell}));
+    const no = [_][]const u8{ "Gesamtschule", "Summer", "Totalausfall", "Summé", "Anna", "A1" };
+    for (no) |cell| try testing.expect(!isTotalRow(&.{cell}));
+    // Only the first filled cell counts: a group or room called "Total" is fine.
+    try testing.expect(!isTotalRow(&.{ "Anna", "w", "TN", "Total" }));
+    try testing.expect(isTotalRow(&.{ "", "  ", "Total" }));
 }
 
 test "parseCapacity accepts whole numbers with zero decimals" {

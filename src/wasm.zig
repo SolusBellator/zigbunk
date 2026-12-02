@@ -62,12 +62,15 @@ export fn run(people_ptr: [*]const u8, people_len: usize, rooms_ptr: [*]const u8
 
 const RunOptions = struct { fewest_rooms: bool = false, ignore_wishes: bool = false };
 
-/// Without the wishes, notices about them are beside the point.
-fn relevantWarnings(arena: std.mem.Allocator, all: []const csv.Warning, ignore_wishes: bool) ![]const csv.Warning {
-    if (!ignore_wishes) return all;
+/// Both files' notices; without the wishes, notices about them are beside
+/// the point.
+fn relevantWarnings(arena: std.mem.Allocator, people: []const csv.Warning, rooms: []const csv.Warning, ignore_wishes: bool) ![]const csv.Warning {
     var kept: std.ArrayList(csv.Warning) = .empty;
-    for (all) |warning| {
-        if (warning.kind == .identical_row) try kept.append(arena, warning);
+    for ([_][]const csv.Warning{ people, rooms }) |list| {
+        for (list) |warning| {
+            if (ignore_wishes and warning.isAboutWishes()) continue;
+            try kept.append(arena, warning);
+        }
     }
     return kept.items;
 }
@@ -101,7 +104,7 @@ fn runJson(arena: std.mem.Allocator, people_bytes: []const u8, rooms_bytes: []co
         .wishes = if (options.ignore_wishes) &.{} else people_file.wishes,
     };
     const language = csv.headerLanguage(people_file.format.header) orelse csv.headerLanguage(rooms_file.format.header);
-    const warnings = try relevantWarnings(arena, people_file.warnings, options.ignore_wishes);
+    const warnings = try relevantWarnings(arena, people_file.warnings, rooms_file.warnings, options.ignore_wishes);
 
     var solve_diag: solve.Diagnostic = .none;
     const solution = solve.solve(arena, camp, .{ .spread = !fewest_rooms }, &solve_diag) catch |e| switch (e) {
@@ -255,12 +258,12 @@ fn writeSolveError(w: *Writer, camp: model.Camp, d: solve.Diagnostic, language: 
     try w.writeByte('}');
 }
 
-/// Notices about the people file that do not stop the assignment.
+/// Notices about the input files that do not stop the assignment.
 fn writeWarnings(w: *Writer, warnings: []const csv.Warning) Writer.Error!void {
     try w.writeAll(",\"warnings\":[");
     for (warnings, 0..) |warning, i| {
         if (i > 0) try w.writeByte(',');
-        try w.print("{{\"kind\":\"{t}\",\"line\":{d},\"first_line\":{d},\"value\":", .{ warning.kind, warning.line, warning.first_line });
+        try w.print("{{\"kind\":\"{t}\",\"file\":\"{t}\",\"line\":{d},\"first_line\":{d},\"value\":", .{ warning.kind, warning.file, warning.line, warning.first_line });
         try writeString(w, warning.value);
         try w.writeByte('}');
     }
@@ -429,6 +432,26 @@ test "same names work; identical rows come back as warnings with line numbers" {
     try testing.expectEqual(@as(i64, 2), warnings[0].object.get("first_line").?.integer);
     const table = v.object.get("table").?.object;
     try testing.expectEqual(table.get("rows").?.array.items.len, table.get("lines").?.array.items.len);
+}
+
+test "total rows in either file are skipped and reported with their file" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const ok, const v = try parseResultWith(arena.allocator(),
+        "Name;Geschlecht;Rolle;Gruppe\nAnna;w;TN;Adler\nBea;w;TN;Adler\nGesamt: 2;;;\n",
+        "Zimmer;Betten\nA1;2\nSumme;2\n",
+        .{ .ignore_wishes = true },
+    );
+    try testing.expect(ok);
+    try testing.expectEqual(@as(i64, 2), v.object.get("summary").?.object.get("people").?.integer);
+    try testing.expectEqual(@as(usize, 1), v.object.get("rooms").?.array.items.len);
+    const warnings = v.object.get("warnings").?.array.items;
+    try testing.expectEqual(@as(usize, 2), warnings.len);
+    try testing.expectEqualStrings("total_row", warnings[0].object.get("kind").?.string);
+    try testing.expectEqualStrings("people", warnings[0].object.get("file").?.string);
+    try testing.expectEqual(@as(i64, 4), warnings[0].object.get("line").?.integer);
+    try testing.expectEqualStrings("rooms", warnings[1].object.get("file").?.string);
+    try testing.expectEqual(@as(i64, 3), warnings[1].object.get("line").?.integer);
 }
 
 test "room wishes: counted in the summary, unmet ones listed, switchable" {

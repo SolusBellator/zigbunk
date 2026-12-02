@@ -411,6 +411,8 @@ M1;2;MA</pre>
       <li>Trennzeichen <code>;</code> (deutsches Excel) und <code>,</code> (englisches Excel) werden automatisch erkannt.</li>
       <li>Zeichensatz: „CSV UTF-8“ und das ältere Windows-Format („CSV“) werden beide richtig gelesen – Umlaute bleiben erhalten.</li>
       <li>Leere Zeilen und Zeilen nur aus Trennzeichen werden übersprungen.</li>
+      <li>Summenzeilen werden ebenfalls übersprungen (mit Hinweis): Zeilen, deren erste ausgefüllte Zelle mit „Gesamt“, „Insgesamt“, „Summe“, „Total“ oder „Sum“ beginnt, z. B. „Gesamt: 42“. Sie würden sonst als Person oder als großes Zimmer gezählt.</li>
+      <li>Zeilen ohne Namen bzw. ohne Zimmernamen werden genauso übersprungen, z. B. eine Summe ohne Beschriftung. Fehlt bei einer Person nur der Name, zeigt der Hinweis die Zeile an.</li>
       <li>Jede Person wird über ihre Zeilennummer erkannt; sie entspricht der Zeilennummer in Excel, wenn die Liste in Zeile 1 mit den Spaltennamen beginnt. Die Zuteilung zeigt sie in der Spalte „Zeile“ an (nur in ZigBunk, nicht in der Ergebnisdatei).</li>
       <li>Sind zwei Zeilen in <em>allen</em> Zellen gleich, weist ZigBunk darauf hin – vermutlich steht dieselbe Person doppelt in der Liste und bekäme sonst zwei Betten. Die Verteilung läuft trotzdem.</li>
       <li>Enthält ein Wert das Trennzeichen (z. B. <code>Müller, Hans</code> in einer Datei mit Kommas), setzt Excel ihn automatisch in Anführungszeichen. Zeilenumbrüche innerhalb einer Zelle sind nicht erlaubt.</li>
@@ -513,6 +515,8 @@ S1,2,staff</pre>
       <li>Both separators, <code>,</code> (English Excel) and <code>;</code> (German Excel), are detected automatically.</li>
       <li>Encoding: “CSV UTF-8” and Excel’s older Windows format (“CSV”) are both read correctly – accented letters survive.</li>
       <li>Empty lines and lines containing only separators are skipped.</li>
+      <li>Total rows are skipped too (with a notice): lines whose first filled cell starts with “Total”, “Sum”, “Gesamt”, “Insgesamt” or “Summe”, e.g. “Total: 42”. They would otherwise count as a person or as a big room.</li>
+      <li>Lines without a name or room name are skipped the same way, e.g. a sum without a label. If a person is only missing their name, the notice shows the line.</li>
       <li>Every person is identified by their line number, which matches Excel’s row number when the list starts in row 1 with the column names. The assignment shows it in the “Line” column (in ZigBunk only, not in the result file).</li>
       <li>If two lines are identical in <em>every</em> cell, ZigBunk points it out – most likely the same person is listed twice and would otherwise get two beds. The assignment still runs.</li>
       <li>If a value contains the separator (e.g. <code>Doe, Jane</code> in a comma file), Excel puts it in quotes automatically. Line breaks inside a cell are not allowed.</li>
@@ -598,6 +602,10 @@ const T = {
     help: "Hilfe", back: "← Zurück zur Zimmerverteilung", line_col: "Zeile",
     w_title: "Bitte prüfen",
     w_identical_row: (d) => `Zeile ${d.line} der Teilnehmerliste ist identisch mit Zeile ${d.first_line}. Steht hier dieselbe Person doppelt? Sie bekäme sonst zwei Betten.`,
+    w_total_row: (d) => `Zeile ${d.line} der ${d.file === "rooms" ? "Zimmerliste" : "Teilnehmerliste"} sieht wie eine Summenzeile aus („Gesamt“, „Summe“ …) und wurde übersprungen.`,
+    w_unnamed_row: (d) => d.file === "rooms"
+      ? `Zeile ${d.line} der Zimmerliste hat keinen Zimmernamen (vielleicht eine Summenzeile) und wurde übersprungen.`
+      : `Zeile ${d.line} der Teilnehmerliste hat keinen Namen (vielleicht eine Summenzeile) und wurde übersprungen. Steht dort eine Person, bitte den Namen ergänzen.`,
     step_files: "Dateien wählen", people_file: "Teilnehmerliste (Excel oder CSV)", rooms_file: "Zimmerliste (Excel oder CSV)",
     drop_hint: "Hierher ziehen oder klicken", fewest: "Möglichst wenige Zimmer belegen",
     fewest_hint: "Sonst werden freie Zimmer genutzt, um alle bequemer zu verteilen.",
@@ -668,6 +676,10 @@ const T = {
     help: "Help", back: "← Back to room assignment", line_col: "Line",
     w_title: "Please check",
     w_identical_row: (d) => `Line ${d.line} of the people file is identical to line ${d.first_line}. Is this the same person twice? They would get two beds.`,
+    w_total_row: (d) => `Line ${d.line} of the ${d.file === "rooms" ? "room" : "people"} file looks like a total row (“Total”, “Sum” …) and was skipped.`,
+    w_unnamed_row: (d) => d.file === "rooms"
+      ? `Line ${d.line} of the room file has no room name (a total row?) and was skipped.`
+      : `Line ${d.line} of the people file has no name (a total row?) and was skipped. If it is a person, please add the name.`,
     step_files: "Choose files", people_file: "People list (Excel or CSV)", rooms_file: "Room list (Excel or CSV)",
     drop_hint: "Drop here or click", fewest: "Use as few rooms as possible",
     fewest_hint: "Otherwise free rooms are used to spread everyone out more comfortably.",
